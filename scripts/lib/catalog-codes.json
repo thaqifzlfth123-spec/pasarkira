@@ -1,0 +1,218 @@
+[
+  {
+    "item_code": "od-ikankembung",
+    "name_bm": "Ikan Kembung",
+    "name_en": "Ikan Kembung",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikansiakap",
+    "name_bm": "Ikan Siakap",
+    "name_en": "Ikan Siakap",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikanselayang",
+    "name_bm": "Ikan Selayang",
+    "name_en": "Ikan Selayang",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-udangsederhana",
+    "name_bm": "Udang Sederhana",
+    "name_en": "Udang Sederhana",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ayamstandard",
+    "name_bm": "Ayam Standard",
+    "name_en": "Ayam Standard",
+    "category": "ayam",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-telurgredb",
+    "name_bm": "Telur Gred B",
+    "name_en": "Telur Gred B",
+    "category": "ayam",
+    "unit": "10 pcs",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-daginglembu",
+    "name_bm": "Daging Lembu",
+    "name_en": "Daging Lembu",
+    "category": "ayam",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kangkung",
+    "name_bm": "Kangkung",
+    "name_en": "Kangkung",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-sawi",
+    "name_bm": "Sawi",
+    "name_en": "Sawi",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kobisbulat",
+    "name_bm": "Kobis Bulat",
+    "name_en": "Kobis Bulat",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-tomato",
+    "name_bm": "Tomato",
+    "name_en": "Tomato",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-timun",
+    "name_bm": "Timun",
+    "name_en": "Timun",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-chilipadi",
+    "name_bm": "Cili Padi",
+    "name_en": "Cili Padi",
+    "category": "sayur",
+    "unit": "100g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-cilimerah",
+    "name_bm": "Cili Merah",
+    "name_en": "Cili Merah",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-bawangmerah",
+    "name_bm": "Bawang Merah",
+    "name_en": "Bawang Merah",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-bawangputih",
+    "name_bm": "Bawang Putih",
+    "name_en": "Bawang Putih",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-halia",
+    "name_bm": "Halia",
+    "name_en": "Halia",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kentang",
+    "name_bm": "Kentang",
+    "name_en": "Kentang",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-minyaksawit",
+    "name_bm": "Minyak Masak Sawit",
+    "name_en": "Minyak Masak Sawit",
+    "category": "kering",
+    "unit": "5kg / 1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-beras",
+    "name_bm": "Beras Tempatan/Import",
+    "name_en": "Beras Tempatan/Import",
+    "category": "kering",
+    "unit": "5kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-gulapasir",
+    "name_bm": "Gula Pasir",
+    "name_en": "Gula Pasir",
+    "category": "kering",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-tepunggandum",
+    "name_bm": "Tepung Gandum",
+    "name_en": "Tepung Gandum",
+    "category": "kering",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-santan",
+    "name_bm": "Santan Kotak",
+    "name_en": "Santan Kotak",
+    "category": "kering",
+    "unit": "200ml",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikanbilis",
+    "name_bm": "Ikan Bilis",
+    "name_en": "Ikan Bilis",
+    "category": "kering",
+    "unit": "100g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-telurgredb2",
+    "name_bm": "Telur Gred A",
+    "name_en": "Telur Gred A",
+    "category": "ayam",
+    "unit": "10 pcs",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-lobakputih",
+    "name_bm": "Lobak Putih",
+    "name_en": "Lobak Putih",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-daunketumbar",
+    "name_bm": "Daun Ketumbar",
+    "name_en": "Daun Ketumbar",
+    "category": "sayur",
+    "unit": "100g",
+    "fallback_median_rm": null
+  }
+]

@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --paper: #F7F6F2;
+  --card: #FFFFFF;
+  --ink: #1C1F1D;
+  --muted: #4A514D;
+  --emerald: #166534;
+  --emerald-hover: #14532D;
+  --emerald-active: #0F3F22;
+  --terracotta: #C2410C;
+  --terracotta-tint: #FFF7ED;
+  --fair: #15803D;
+  --high: #B45309;
+  --spike: #B91C1C;
+  --line: #D9D5C9;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-feature-settings: 'tnum' 1;
+  }
+
+  /* R-39: enabled interactive controls show pointer cursor, disabled refuse */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select,
+  label[for],
+  label:has(input[type='checkbox']),
+  label:has(input[type='radio']),
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='file'],
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  /* R-32: visible focus indicator on every interactive element */
+  :focus-visible {
+    outline: 2px solid var(--emerald);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  .rm-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
