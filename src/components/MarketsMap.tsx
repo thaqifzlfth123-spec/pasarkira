@@ -1,10 +1,12 @@
 'use client';
 
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { useMap, MapContainer, TileLayer, Marker, Popup, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import Link from 'next/link';
 import type { GeoPoint } from '@/lib/geo';
+import { t } from '@/lib/i18n';
+import type { Lang } from '@/lib/types';
 
 interface MapMarket {
   id: string;
@@ -12,38 +14,61 @@ interface MapMarket {
   status: string;
   lat: number | null;
   lng: number | null;
+  market_type: string;
+  distance_km?: number;
+}
+
+function pinIcon(status: string, marketType: string): L.DivIcon {
+  // PasarKira identity: emerald pin for wet markets, terracotta for marts,
+  // amber for pending user additions. Teardrop shape reads as "place".
+  const color =
+    status === 'pending' ? '#B45309' : marketType === 'mart' ? '#C2410C' : '#166534';
+  return L.divIcon({
+    className: '',
+    html: `
+      <div style="position:relative;width:28px;height:40px">
+        <div style="position:absolute;left:4px;top:0;width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${color};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35)"></div>
+        <div style="position:absolute;left:11px;top:7px;width:6px;height:6px;border-radius:50%;background:#fff"></div>
+      </div>`,
+    iconSize: [28, 40],
+    iconAnchor: [14, 40],
+    popupAnchor: [0, -36],
+  });
+}
+
+function MapRefly({ center }: { center: GeoPoint }) {
+  const map = useMap();
+  // Re-center when the user's position arrives (near-me behavior).
+  map.setView([center.lat, center.lng], map.getZoom(), { animate: true });
+  return null;
 }
 
 /**
- * Leaflet map, browser-only (imported by /map which renders it client-side;
- * Leaflet requires window and must never prerender on the server).
+ * Leaflet map, browser-only (loaded via next/dynamic ssr:false).
+ * Google-Maps-style chrome: floating zoom buttons, locate button, pins.
  */
-export function MarketsMap({ center, markets }: { center: GeoPoint; markets: MapMarket[] }) {
+export function MarketsMap({ center, markets, lang }: { center: GeoPoint; markets: MapMarket[]; lang: Lang }) {
   const pins = markets.filter((m) => m.lat != null && m.lng != null);
-
-  function pinIcon(status: string): L.DivIcon {
-    const color = status === 'pending' ? '#B45309' : '#166534';
-    return L.divIcon({
-      className: '',
-      html: `<div style="width:22px;height:22px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.35)"></div>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11],
-    });
-  }
-
   return (
-    <MapContainer center={[center.lat, center.lng]} zoom={12} style={{ height: '100%' }}>
+    <MapContainer center={[center.lat, center.lng]} zoom={13} style={{ height: '100%' }} zoomControl={false}>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+      <ZoomControl position="topright" />
+      <MapRefly center={center} />
       {pins.map((m) => (
-        <Marker key={m.id} position={[m.lat as number, m.lng as number]} icon={pinIcon(m.status)}>
+        <Marker
+          key={m.id}
+          position={[m.lat as number, m.lng as number]}
+          icon={pinIcon(m.status, m.market_type)}
+        >
           <Popup>
             <span className="font-bold">{m.name}</span>
-            {m.status === 'pending' ? ' (New)' : ''}
+            {m.status === 'pending' ? ` · ${t(lang, 'newMarketLabel')}` : ''}
+            {m.distance_km != null ? ` · ${m.distance_km} ${t(lang, 'distanceKm')}` : ''}
             <br />
-            <Link href={`/market/${m.id}`}>Details</Link>
+            <Link href={`/market/${m.id}`}>{t(lang, 'marketDetails')}</Link>
           </Popup>
         </Marker>
       ))}
