@@ -214,6 +214,12 @@ function UpdateScreen() {
                 market_type: m.market_type as 'pasar_basah' | 'mart',
                 district: '',
                 address: '',
+                lat: null,
+                lng: null,
+                hours_json: {},
+                status: 'active' as const,
+                market_subtype: null,
+                confirm_count: 0,
               })) ?? []
             }
             items={items}

@@ -1,4 +1,6 @@
 export type MarketType = 'pasar_basah' | 'mart';
+export type MarketSubtype = 'pasar_malam' | 'hypermarket' | 'mini_mart' | null;
+export type MarketStatus = 'pending' | 'active' | 'hidden';
 export type ItemCategory = 'ikan' | 'sayur' | 'ayam' | 'kering';
 export type PriceSourceType = 'still_same' | 'tap' | 'ai_snap';
 export type ReportStatus = 'live' | 'needs_check' | 'reverted';
@@ -14,6 +16,12 @@ export interface Market {
   market_type: MarketType;
   district: string;
   address: string;
+  lat: number | null;
+  lng: number | null;
+  hours_json: Record<string, string>;
+  status: MarketStatus;
+  market_subtype: MarketSubtype;
+  confirm_count: number;
 }
 
 export interface Item {

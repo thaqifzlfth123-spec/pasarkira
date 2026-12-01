@@ -159,6 +159,44 @@ export async function getLatestLiveReportFor(
   return rows[0]?.id ?? null;
 }
 
+export interface NewMarketRow {
+  premise_code: string;
+  name: string;
+  market_type: 'pasar_basah' | 'mart';
+  market_subtype?: 'pasar_malam' | 'hypermarket' | 'mini_mart' | null;
+  district?: string;
+  address?: string;
+  lat?: number | null;
+  lng?: number | null;
+  hours_json?: Record<string, string>;
+  status?: 'pending' | 'active' | 'hidden';
+  created_by?: string;
+}
+
+/** User-created market: inserts as pending (v2 plan §4 item 3). */
+export async function insertMarket(row: NewMarketRow): Promise<Market> {
+  const data = (await runQuery(
+    getClient()
+      .from('markets')
+      .insert({
+        premise_code: row.premise_code,
+        name: row.name,
+        market_type: row.market_type,
+        market_subtype: row.market_subtype ?? null,
+        district: row.district ?? '',
+        address: row.address ?? '',
+        lat: row.lat ?? null,
+        lng: row.lng ?? null,
+        hours_json: row.hours_json ?? {},
+        status: row.status ?? 'pending',
+        created_by: row.created_by ?? null,
+      })
+      .select('*')
+      .single(),
+  )) as Market;
+  return data;
+}
+
 /**
  * Insert a flag and bump flag_count; returns the new count. Throws with
  * code 23505 when (report_id, client_hash) already exists (Postgres unique
