@@ -12,7 +12,7 @@ alter table markets
   add column if not exists created_by text,
   add column if not exists confirm_count int not null default 0,
   add column if not exists market_subtype text
-    check (market_subtype in ('pasar_malam', 'hypermarket', 'mini_mart') or market_subtype is null);
+    check (market_subtype in ('pasar_malam', 'hypermarket', 'mini_mart', 'supermarket') or market_subtype is null);
 
 -- 2. Backfill coordinates for the 3 seeded markets (Chow Kit, Sentul, Mart KL).
 update markets set lat = 3.1528, lng = 101.6893

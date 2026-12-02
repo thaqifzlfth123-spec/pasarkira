@@ -1,5 +1,5 @@
 export type MarketType = 'pasar_basah' | 'mart';
-export type MarketSubtype = 'pasar_malam' | 'hypermarket' | 'mini_mart' | null;
+export type MarketSubtype = 'pasar_malam' | 'hypermarket' | 'mini_mart' | 'supermarket' | null;
 export type MarketStatus = 'pending' | 'active' | 'hidden';
 export type ItemCategory = 'ikan' | 'sayur' | 'ayam' | 'kering';
 export type PriceSourceType = 'still_same' | 'tap' | 'ai_snap';

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getMarkets, insertMarket } from '@/lib/db';
 import { isNearDuplicate, haversineKm } from '@/lib/geo';
+import type { MarketSubtype } from '@/lib/types';
 
 const MARKET_TYPES = new Set(['pasar_basah', 'mart']);
 const SUBTYPES = new Set(['pasar_malam', 'hypermarket', 'mini_mart', 'supermarket', null, undefined]);
@@ -97,7 +98,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       premise_code: `user-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       name: name.trim(),
       market_type: market_type as 'pasar_basah' | 'mart',
-      market_subtype: (market_subtype ?? null) as 'pasar_malam' | 'hypermarket' | 'mini_mart' | 'supermarket' | null,
+      market_subtype: (market_subtype ?? null) as MarketSubtype,
       district: typeof body.district === 'string' ? body.district : '',
       address: typeof body.address === 'string' ? body.address : '',
       lat: latNum,

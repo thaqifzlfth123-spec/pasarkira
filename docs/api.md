@@ -83,7 +83,7 @@ Request:
 
 - `name`: required, max 120 chars
 - `market_type`: `pasar_basah` or `mart` (required)
-- `market_subtype`: optional, one of `pasar_malam`, `hypermarket`, `mini_mart`
+- `market_subtype`: optional, one of `pasar_malam`, `hypermarket`, `mini_mart`, `supermarket`
 - `lat`, `lng`: required, must be inside Malaysia bounds
 - `hours_json`: optional object
 
