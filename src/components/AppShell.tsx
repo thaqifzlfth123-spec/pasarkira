@@ -1,39 +1,43 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { loadLang, saveLang } from '@/lib/basket-store';
+import { usePathname } from 'next/navigation';
+import { loadLang } from '@/lib/basket-store';
 import { BottomNav } from './BottomNav';
-import { LanguageToggle } from './LanguageToggle';
+import { BackButton } from './BackButton';
 import { t } from '@/lib/i18n';
 import type { Lang } from '@/lib/types';
 
 /**
- * Shared mobile shell: header with language toggle, content, bottom tab
- * bar (v2 plan §3: Map, Compare, Snap, Me). Every v2 page renders inside
- * this so navigation is one tap away everywhere.
+ * Shared responsive shell (design doc §06): phone header, a back button on
+ * every page except Home, content, fixed bottom tab bar. On laptop the sticky
+ * TopNav in the root layout handles navigation; content widens up to 1280px.
+ * Language is changed in Settings, not here.
  */
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
   const [lang, setLang] = useState<Lang>('ms');
+  const pathname = usePathname();
+  const showBack = pathname !== '/';
 
   useEffect(() => {
     setLang(loadLang());
   }, []);
 
   return (
-    <div className="mx-auto max-w-md px-4 pt-4 pb-20 flex flex-col gap-4">
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="text-[23px] font-bold text-emerald">{title}</h1>
-        <LanguageToggle
-          lang={lang}
-          onToggle={(l) => {
-            setLang(l);
-            saveLang(l);
-            document.documentElement.lang = l;
-          }}
-        />
+    <div className="flex flex-col gap-5">
+      <header className="flex items-center justify-between gap-2 lg:hidden">
+        <h1 className="text-xl font-extrabold text-emerald">{t(lang, 'appTitle')}</h1>
       </header>
+
+      {showBack && <BackButton lang={lang} fallbackHref="/" />}
+
+      <h2 className="hidden text-2xl font-bold lg:block">{title}</h2>
+
       <main className="flex flex-col gap-4">{children}</main>
-      <footer className="text-[14px] font-medium text-muted">{t(lang, 'appTitle')} · OpenDOSM</footer>
+
+      <footer className="border-t border-line/60 pt-4 text-sm font-medium text-muted">
+        {t(lang, 'appTitle')} · OpenDOSM
+      </footer>
       <BottomNav lang={lang} />
     </div>
   );
