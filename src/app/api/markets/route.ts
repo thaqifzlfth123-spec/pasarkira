@@ -3,14 +3,14 @@ import { getMarkets, insertMarket } from '@/lib/db';
 import { isNearDuplicate, haversineKm } from '@/lib/geo';
 
 const MARKET_TYPES = new Set(['pasar_basah', 'mart']);
-const SUBTYPES = new Set(['pasar_malam', 'hypermarket', 'mini_mart', null, undefined]);
+const SUBTYPES = new Set(['pasar_malam', 'hypermarket', 'mini_mart', 'supermarket', null, undefined]);
 
 export async function GET(): Promise<NextResponse> {
   try {
     const markets = await getMarkets();
     return NextResponse.json({
       markets: markets
-        .filter((m) => m.status !== 'hidden')
+        .filter((m) => m.status === 'active')
         .map((m) => ({
           id: m.id,
           name: m.name,
@@ -97,7 +97,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       premise_code: `user-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       name: name.trim(),
       market_type: market_type as 'pasar_basah' | 'mart',
-      market_subtype: (market_subtype ?? null) as 'pasar_malam' | 'hypermarket' | 'mini_mart' | null,
+      market_subtype: (market_subtype ?? null) as 'pasar_malam' | 'hypermarket' | 'mini_mart' | 'supermarket' | null,
       district: typeof body.district === 'string' ? body.district : '',
       address: typeof body.address === 'string' ? body.address : '',
       lat: latNum,
