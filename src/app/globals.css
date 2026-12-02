@@ -3,15 +3,16 @@
 @tailwind utilities;
 
 :root {
-  --paper: #F7F6F2;
+  --paper: #F6F7F2;
   --card: #FFFFFF;
-  --ink: #1C1F1D;
+  --ink: #172B23;
   --muted: #4A514D;
-  --emerald: #166534;
-  --emerald-hover: #14532D;
+  --emerald: #17633D;
+  --emerald-hover: #135233;
   --emerald-active: #0F3F22;
-  --terracotta: #C2410C;
-  --terracotta-tint: #FFF7ED;
+  --terracotta: #E58A39;
+  --terracotta-tint: #FDF3E8;
+  --savings: #DCEFE1;
   --fair: #15803D;
   --high: #B45309;
   --spike: #B91C1C;
@@ -68,5 +69,10 @@
 @layer utilities {
   .rm-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Safe-area padding for phones (design doc §06) */
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }

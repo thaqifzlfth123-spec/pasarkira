@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { t } from '@/lib/i18n';
 import { loadBasket, saveBasket, loadLang, saveLang, type BasketEntry } from '@/lib/basket-store';
 import { useMeta } from '@/lib/use-meta';
@@ -9,6 +9,7 @@ import type { CompareResponse } from '../api/compare/route';
 import { BasketPicker } from '@/components/BasketPicker';
 import { MarketCompare } from '@/components/MarketCompare';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { BottomNav } from '@/components/BottomNav';
 
 const DEFAULT_CODES = [
   'od-ikankembung', 'od-ayamstandard', 'od-telurgredb', 'od-kangkung', 'od-sawi', 'od-beras',
@@ -20,7 +21,12 @@ type FetchState =
   | { kind: 'error' }
   | { kind: 'ok'; data: CompareResponse };
 
-export default function Home() {
+/**
+ * Basket + market comparison (design doc §03): on laptops the editable
+ * basket sits left and comparison results right (lg:grid-cols-12 5/7);
+ * on phones the sections stack.
+ */
+export default function ComparePage() {
   const [lang, setLang] = useState<Lang>('ms');
   const [basket, setBasket] = useState<BasketEntry[]>([]);
   const [state, setState] = useState<FetchState>({ kind: 'empty' });
@@ -79,7 +85,7 @@ export default function Home() {
     document.documentElement.lang = next;
   }, []);
 
-  const shareText = useMemo(() => {
+  const shareText = (() => {
     if (state.kind !== 'ok') return '';
     const winner = state.data.markets[0];
     if (!winner) return '';
@@ -89,70 +95,80 @@ export default function Home() {
       return `- ${lang === 'ms' ? i.name_bm : i.name_en} (${i.unit}) ${price}`;
     });
     return `PasarKira: ${winner.name} RM ${winner.basket_total_rm.toFixed(2)}\n${lines.join('\n')}`;
-  }, [state, lang]);
+  })();
 
   const metaPending = !meta && !metaError;
 
   return (
-    <div className="mx-auto max-w-md px-4 py-4 flex flex-col gap-4">
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="text-[28px] font-bold text-emerald">{t(lang, 'appTitle')}</h1>
+    <div className="flex flex-col gap-5">
+      {/* Phone header (top navbar covers lg+) */}
+      <header className="flex items-center justify-between gap-2 lg:hidden">
+        <h1 className="text-xl font-extrabold text-emerald">{t(lang, 'appTitle')}</h1>
         <LanguageToggle lang={lang} onToggle={onLangToggle} />
       </header>
 
-      <main className="flex flex-col gap-4">
-        <div aria-live="polite">
-          {(metaPending || state.kind === 'loading') && (
-            <p className="text-[16px] font-medium text-muted py-2" role="status">
-              {t(lang, 'loadingPrices')}
-            </p>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: editable basket (design doc §03, §06) */}
+        <section className="lg:col-span-5">
+          <div aria-live="polite">
+            {(metaPending || state.kind === 'loading') && (
+              <p className="mb-3 text-base font-medium text-muted" role="status">
+                {t(lang, 'loadingPrices')}
+              </p>
+            )}
+            {(metaError || state.kind === 'error') && (
+              <div className="mb-3 rounded-card border border-line bg-card p-4" role="alert">
+                <p className="text-base font-bold">{t(lang, 'errorTitle')}</p>
+                <button
+                  type="button"
+                  onClick={() => location.reload()}
+                  className="mt-2 h-12 rounded-control bg-emerald px-4 text-base font-bold text-white"
+                >
+                  {t(lang, 'errorRetry')}
+                </button>
+              </div>
+            )}
+            {meta && state.kind === 'empty' && !metaPending && basket.length === 0 && (
+              <p className="mb-3 text-base font-medium text-muted">{t(lang, 'emptyBasket')}</p>
+            )}
+          </div>
+
+          {meta && (
+            <BasketPicker lang={lang} basket={basket} allItems={items} onChange={onBasketChange} />
           )}
-          {(metaError || state.kind === 'error') && (
-            <div className="bg-card border border-line rounded-card p-4" role="alert">
-              <p className="text-[16px] font-bold">{t(lang, 'errorTitle')}</p>
-              <button
-                type="button"
-                onClick={() => location.reload()}
-                className="mt-2 h-12 px-4 rounded-control bg-emerald text-white text-[16px] font-bold"
+        </section>
+
+        {/* Right: savings + ranked comparison (design doc §03, §06) */}
+        <section className="lg:col-span-7">
+          {state.kind === 'ok' && (
+            <MarketCompare lang={lang} data={state.data} itemsMeta={state.data.items_meta as never} />
+          )}
+
+          {state.kind === 'ok' && (
+            <div className="mt-6 flex gap-3">
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-12 flex-1 items-center justify-center rounded-control bg-emerald text-base font-bold text-white hover:bg-emerald-hover"
               >
-                {t(lang, 'errorRetry')}
-              </button>
+                {t(lang, 'shareWhatsapp')}
+              </a>
+              <a
+                href="/update"
+                className="flex h-12 flex-1 items-center justify-center rounded-control border border-terracotta bg-card text-base font-bold text-terracotta hover:bg-terracotta-tint"
+              >
+                {t(lang, 'updatePrice')}
+              </a>
             </div>
           )}
-          {meta && state.kind === 'empty' && !metaPending && basket.length === 0 && (
-            <p className="text-[16px] font-medium text-muted py-2">{t(lang, 'emptyBasket')}</p>
-          )}
-        </div>
+        </section>
+      </div>
 
-        {meta && basket.length > 0 && (
-          <BasketPicker lang={lang} basket={basket} allItems={items} onChange={onBasketChange} />
-        )}
-
-        {state.kind === 'ok' && (
-          <MarketCompare lang={lang} data={state.data} itemsMeta={state.data.items_meta as never} />
-        )}
-
-        {state.kind === 'ok' && (
-          <div className="flex gap-2">
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 min-h-[48px] flex items-center justify-center rounded-control bg-emerald text-white text-[16px] font-bold"
-            >
-              {t(lang, 'shareWhatsapp')}
-            </a>
-            <a
-              href="/update"
-              className="flex-1 min-h-[48px] flex items-center justify-center rounded-control bg-terracotta text-white text-[16px] font-bold"
-            >
-              {t(lang, 'updatePrice')}
-            </a>
-          </div>
-        )}
-      </main>
-
-      <footer className="text-[14px] font-medium text-muted">PasarKira · OpenDOSM</footer>
+      <footer className="hidden border-t border-line/60 pt-4 text-center text-sm font-medium text-muted lg:block">
+        {t(lang, 'appTitle')} · OpenDOSM
+      </footer>
+      <BottomNav lang={lang} />
     </div>
   );
 }

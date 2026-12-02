@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import { Search, Plus, Minus, Trash2 } from 'lucide-react';
 import type { Item, Lang } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import type { BasketEntry } from '@/lib/basket-store';
@@ -12,10 +14,22 @@ interface Props {
   onChange: (basket: BasketEntry[]) => void;
 }
 
+/**
+ * Editable basket (design doc §03): compact quantity controls, searchable
+ * add-item selection, device-local persistence handled by the parent.
+ */
 export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
+  const [query, setQuery] = useState('');
   const byId = Object.fromEntries(allItems.map((i) => [i.id, i]));
   const inBasket = new Set(basket.map((b) => b.item_id));
-  const addable = allItems.filter((i) => !inBasket.has(i.id));
+  const results = query
+    ? allItems.filter(
+        (i) =>
+          !inBasket.has(i.id) &&
+          (i.name_en.toLowerCase().includes(query.toLowerCase()) ||
+            i.name_bm.toLowerCase().includes(query.toLowerCase())),
+      )
+    : [];
 
   function setQty(itemId: string, qty: number) {
     if (qty <= 0) {
@@ -26,76 +40,117 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
   }
 
   function addItem(itemId: string) {
-    if (itemId) onChange([...basket, { item_id: itemId, qty: 1 }]);
+    if (itemId) {
+      onChange([...basket, { item_id: itemId, qty: 1 }]);
+      setQuery('');
+    }
   }
 
+  const searchLabel = lang === 'ms' ? 'Cari barang' : 'Search groceries';
+
   return (
-    <section aria-label={t(lang, 'basketTitle')} className="bg-card border border-line rounded-card p-4">
-      <h2 className="text-[23px] font-bold mb-3">{t(lang, 'basketTitle')}</h2>
-      <p className="text-[14px] font-medium text-muted mb-3">
+    <section aria-label={t(lang, 'basketTitle')} className="rounded-card border border-line bg-card p-5 shadow-sm">
+      <h2 className="text-2xl font-bold">{t(lang, 'basketTitle')}</h2>
+      <p className="mt-0.5 text-sm font-medium text-muted">
         {basket.length} {t(lang, 'itemsCount')} · {t(lang, 'savedLocally')}
       </p>
+
       {basket.length === 0 && (
-        <p className="text-[16px] text-muted font-medium py-4">{t(lang, 'emptyBasket')}</p>
+        <p className="py-4 text-base font-medium text-muted">{t(lang, 'emptyBasket')}</p>
       )}
-      <ul className="flex flex-col gap-2">
+
+      <ul className="mt-4 flex flex-col divide-y divide-line/60">
         {basket.map((entry) => {
           const item = byId[entry.item_id];
           if (!item) return null;
           const name = lang === 'ms' ? item.name_bm : item.name_en;
           return (
-            <li
-              key={entry.item_id}
-              className="flex items-center justify-between gap-3 border border-line rounded-control px-3 min-h-[48px]"
-            >
-              <span className="flex items-center gap-2 min-w-0">
+            <li key={entry.item_id} className="flex items-center justify-between gap-3 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <ItemIcon item={item} />
-                <span className="text-[19px] font-semibold truncate">
-                  {name} <span className="text-[14px] font-medium text-muted">({item.unit})</span>
-                </span>
-              </span>
-              <span className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold">{name}</p>
+                  <p className="text-sm font-medium text-muted">({item.unit})</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   aria-label={`${t(lang, 'qty')}: ${name} -1`}
                   onClick={() => setQty(entry.item_id, entry.qty - 1)}
-                  className="w-12 h-12 rounded-control bg-card border border-line text-[19px] font-bold active:scale-95 active:bg-paper"
+                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-[19px] font-bold active:scale-95 active:bg-paper"
                 >
-                  −
+                  <Minus size={18} aria-hidden="true" />
                 </button>
-                <span className="rm-nums text-[19px] font-bold w-8 text-center" aria-live="polite">
+                <span className="rm-nums w-8 text-center text-base font-bold" aria-live="polite">
                   {entry.qty}
                 </span>
                 <button
                   type="button"
                   aria-label={`${t(lang, 'qty')}: ${name} +1`}
                   onClick={() => setQty(entry.item_id, entry.qty + 1)}
-                  className="w-12 h-12 rounded-control bg-card border border-line text-[19px] font-bold active:scale-95 active:bg-paper"
+                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-[19px] font-bold active:scale-95 active:bg-paper"
                 >
-                  +
+                  <Plus size={18} aria-hidden="true" />
                 </button>
-              </span>
+                <button
+                  type="button"
+                  aria-label={`${t(lang, 'removeItem')}: ${name}`}
+                  onClick={() => setQty(entry.item_id, 0)}
+                  className="flex h-11 w-11 items-center justify-center rounded-control text-muted/60 hover:bg-savings hover:text-emerald"
+                >
+                  <Trash2 size={18} aria-hidden="true" />
+                </button>
+              </div>
             </li>
           );
         })}
       </ul>
-      {addable.length > 0 && (
-        <label className="block mt-4 text-[14px] font-medium text-muted">
-          {t(lang, 'addItem')}
-          <select
-            className="mt-1 block w-full min-h-[48px] rounded-control border border-line bg-card px-3 text-[16px] text-ink"
-            value=""
-            onChange={(e) => addItem(e.target.value)}
+
+      {/* Searchable add-item (design doc §03: searchable add-item selection) */}
+      <div className="relative mt-4">
+        <Search
+          size={18}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+        />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={searchLabel}
+          aria-label={searchLabel}
+          className="h-12 w-full rounded-control border border-line bg-paper pl-10 pr-4 text-base outline-none placeholder:text-muted focus:border-emerald"
+        />
+        {results.length > 0 && (
+          <ul
+            className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-control border border-line bg-card shadow-lg"
+            role="listbox"
+            aria-label={t(lang, 'addItem')}
           >
-            <option value="">–</option>
-            {addable.map((i) => (
-              <option key={i.id} value={i.id}>
-                {lang === 'ms' ? i.name_bm : i.name_en} ({i.unit})
-              </option>
+            {results.map((i) => (
+              <li key={i.id}>
+                <button
+                  type="button"
+                  onClick={() => addItem(i.id)}
+                  className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold hover:bg-savings"
+                >
+                  <span>{lang === 'ms' ? i.name_bm : i.name_en}</span>
+                  <span className="font-medium text-muted">({i.unit})</span>
+                </button>
+              </li>
             ))}
-          </select>
-        </label>
-      )}
+          </ul>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={(e) => (e.currentTarget.previousElementSibling?.querySelector('input') as HTMLInputElement | null)?.focus()}
+        className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-control bg-savings text-base font-bold text-emerald"
+      >
+        <Plus size={18} aria-hidden="true" />
+        {t(lang, 'addItem')}
+      </button>
     </section>
   );
 }

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Settings as SettingsIcon } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { t } from '@/lib/i18n';
 import { loadLang, loadBasket } from '@/lib/basket-store';
@@ -43,6 +45,14 @@ export default function MePage() {
           </p>
         )}
       </section>
+
+      <Link
+        href="/settings"
+        className="mt-4 flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line bg-card text-[16px] font-bold text-ink hover:border-emerald/40"
+      >
+        <SettingsIcon size={20} aria-hidden="true" />
+        {lang === 'en' ? 'Settings' : 'Tetapan'}
+      </Link>
     </AppShell>
   );
 }

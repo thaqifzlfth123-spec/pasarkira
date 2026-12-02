@@ -163,7 +163,7 @@ export interface NewMarketRow {
   premise_code: string;
   name: string;
   market_type: 'pasar_basah' | 'mart';
-  market_subtype?: 'pasar_malam' | 'hypermarket' | 'mini_mart' | null;
+  market_subtype?: 'pasar_malam' | 'hypermarket' | 'mini_mart' | 'supermarket' | null;
   district?: string;
   address?: string;
   lat?: number | null;

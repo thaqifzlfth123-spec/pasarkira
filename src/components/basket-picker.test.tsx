@@ -44,14 +44,18 @@ describe('BasketPicker', () => {
     expect(onChange).toHaveBeenCalledWith(firstSix.slice(1));
   });
 
-  it('add item select appends a new staple', () => {
+  it('searchable add-item appends a new staple', () => {
     const onChange = vi.fn();
     const basket = CATALOG.slice(0, 2).map((i) => ({ item_id: i.id, qty: 1 }));
     render(
-      <BasketPicker lang="ms" basket={basket} allItems={CATALOG} onChange={onChange} />,
+      <BasketPicker lang="en" basket={basket} allItems={CATALOG} onChange={onChange} />,
     );
-    const select = screen.getByRole('combobox');
-    fireEvent.change(select, { target: { value: CATALOG[5].id } });
+    // Type a query matching the sixth catalog item (not yet in basket).
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: CATALOG[5].name_en } });
+    // The results listbox offers add buttons for matching items.
+    const option = screen.getByRole('button', { name: new RegExp(CATALOG[5].name_en, 'i') });
+    fireEvent.click(option);
     expect(onChange).toHaveBeenCalledWith([...basket, { item_id: CATALOG[5].id, qty: 1 }]);
   });
 

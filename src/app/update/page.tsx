@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { ChevronDown, Camera, CheckCircle2, Sparkles, Minus, Plus, Flag, X } from 'lucide-react';
 import { CATALOG_BY_CODE } from '@/lib/catalog';
 import { t, tf } from '@/lib/i18n';
 import { loadLang, saveLang } from '@/lib/basket-store';
@@ -10,9 +11,9 @@ import { useMeta } from '@/lib/use-meta';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from '@/app/api/compare/route';
 import { MarketItemPicker } from '@/components/MarketItemPicker';
-import { RmStepper } from '@/components/RmStepper';
 import { VerdictBanner, type ReportOutcome } from '@/components/VerdictBanner';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { BottomNav } from '@/components/BottomNav';
 
 const STEP = 0.5;
 
@@ -29,18 +30,29 @@ async function compressToDataUrl(file: File, maxEdge = 1024): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
+/**
+ * Price update at the market (design doc §05): market + item with the
+ * measurement unit locked and visible, reference price, exact numeric
+ * entry plus ±RM 0.50 adjustments, optional AI-assisted photo with a
+ * mandatory review step, one primary Submit action, and a separate
+ * secondary wrong-price report.
+ */
 function UpdateScreen() {
   const params = useSearchParams();
   const [lang, setLang] = useState<Lang>('ms');
   const { meta, idByCode, items, error: metaError } = useMeta();
   const [marketId, setMarketId] = useState('');
   const [itemCode, setItemCode] = useState('');
-  const [rm, setRm] = useState<number | null>(null);
+  const [priceText, setPriceText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [outcome, setOutcome] = useState<ReportOutcome | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanFailed, setScanFailed] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [detected, setDetected] = useState<number | null>(null);
+  const [reviewed, setReviewed] = useState(false);
+  const [touched, setTouched] = useState(false);
 
   useEffect(() => {
     setLang(loadLang());
@@ -63,11 +75,12 @@ function UpdateScreen() {
   const itemId = idByCode[itemCode] ?? '';
   const item = CATALOG_BY_CODE[itemCode];
 
-  // Bootstrap the current effective price for market+item so the stepper
-  // and 1-tap confirm start from real data, never a fabricated default.
+  // Bootstrap the current effective price for market+item so the entry
+  // starts from real data, never a fabricated default.
   useEffect(() => {
     if (!itemId || !marketId) return;
-    setRm(null);
+    setPriceText('');
+    setTouched(false);
     fetch(`/api/compare?items=${encodeURIComponent(`${itemId}:1`)}`)
       .then((res) => {
         if (!res.ok) throw new Error('price probe failed');
@@ -76,15 +89,26 @@ function UpdateScreen() {
       .then((data) => {
         const market = data.markets.find((m) => m.id === marketId);
         const row = market?.items.find((i) => i.item_id === itemId);
-        if (row?.price_rm != null) setRm(row.price_rm);
+        if (row?.price_rm != null) setPriceText(row.price_rm.toFixed(2));
       })
       .catch(() => setLoadError(true));
   }, [itemId, marketId]);
 
-  const stillSameLabel = useMemo(
-    () => (rm != null ? tf(lang, 'stillSame', { rm: rm.toFixed(2) }) : t(lang, 'loadingPrices')),
-    [rm, lang],
-  );
+  const refRm = useMemo(() => {
+    const n = parseFloat(priceText);
+    return Number.isFinite(n) ? n : null;
+  }, [priceText]);
+
+  const valid = refRm != null && refRm > 0 && refRm < 1000;
+
+  function adjust(delta: number) {
+    const base = refRm ?? 0;
+    const next = Math.max(0, Math.round((base + delta) * 100) / 100);
+    setPriceText(next.toFixed(2));
+    setTouched(true);
+    setDetected(null);
+    setReviewed(false);
+  }
 
   const submit = useCallback(
     async (priceRm: number, sourceType: 'still_same' | 'tap' | 'ai_snap') => {
@@ -135,6 +159,7 @@ function UpdateScreen() {
       setScanFailed(false);
       try {
         const dataUrl = await compressToDataUrl(file);
+        setPhoto(dataUrl);
         const res = await fetch('/api/scan-price', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -146,13 +171,14 @@ function UpdateScreen() {
           fallback: boolean;
         };
         if (body.parsed) {
-          // Only prefill when the AI-read item matches the selected item;
-          // otherwise the price would silently apply to the wrong staple.
+          // Only propose when the AI-read item matches the selected item;
+          // the price is never auto-applied without user review.
           const readName = body.parsed.item.toLowerCase();
           const selected =
             item && (item.name_bm.toLowerCase() === readName || item.name_en.toLowerCase() === readName);
           if (selected) {
-            setRm(body.parsed.price_rm);
+            setDetected(body.parsed.price_rm);
+            setReviewed(false);
           } else {
             setScanFailed(true);
           }
@@ -170,12 +196,12 @@ function UpdateScreen() {
 
   if (metaError || loadError) {
     return (
-      <div role="alert" className="bg-card border border-line rounded-card p-4">
-        <p className="text-[16px] font-bold">{t(lang, 'errorTitle')}</p>
+      <div role="alert" className="rounded-card border border-line bg-card p-4">
+        <p className="text-base font-bold">{t(lang, 'errorTitle')}</p>
         <button
           type="button"
           onClick={() => location.reload()}
-          className="mt-2 h-12 px-4 rounded-control bg-emerald text-white text-[16px] font-bold"
+          className="mt-2 h-12 rounded-control bg-emerald px-4 text-base font-bold text-white"
         >
           {t(lang, 'errorRetry')}
         </button>
@@ -186,9 +212,10 @@ function UpdateScreen() {
   const metaPending = !meta;
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="text-[28px] font-bold text-emerald">{t(lang, 'updateAtMarket')}</h1>
+    <div className="flex flex-col gap-5">
+      {/* Phone header (top navbar covers lg+) */}
+      <header className="flex items-center justify-between gap-2 lg:hidden">
+        <h1 className="text-xl font-extrabold text-emerald">{t(lang, 'appTitle')}</h1>
         <LanguageToggle
           lang={lang}
           onToggle={(l) => {
@@ -198,72 +225,116 @@ function UpdateScreen() {
         />
       </header>
 
-      {metaPending ? (
-        <p role="status" className="text-[16px] font-medium text-muted py-4">
-          {t(lang, 'loadingPrices')}
-        </p>
-      ) : (
-        <>
-          <MarketItemPicker
-            lang={lang}
-            markets={
-              meta?.markets.map((m) => ({
-                id: m.id,
-                premise_code: '',
-                name: m.name,
-                market_type: m.market_type as 'pasar_basah' | 'mart',
-                district: '',
-                address: '',
-                lat: null,
-                lng: null,
-                hours_json: {},
-                status: 'active' as const,
-                market_subtype: null,
-                confirm_count: 0,
-              })) ?? []
-            }
-            items={items}
-            marketId={marketId}
-            itemId={itemCode}
-            onMarketChange={setMarketId}
-            onItemChange={setItemCode}
-          />
+      <div className="mx-auto w-full max-w-xl">
+        <h2 className="text-2xl font-extrabold text-emerald">{t(lang, 'updateTitle')}</h2>
+        <p className="mt-1 text-sm font-medium text-muted">{t(lang, 'updateSub')}</p>
 
-          <section className="bg-card border border-line rounded-card p-4 flex flex-col gap-4">
-            <h2 className="text-[19px] font-bold">{t(lang, 'stillSame').split(':')[0]}</h2>
-            <button
-              type="button"
-              disabled={submitting || rm == null}
-              onClick={() => rm != null && submit(rm, 'still_same')}
-              className="min-h-[48px] rounded-control bg-emerald text-white text-[19px] font-bold disabled:opacity-40 w-full"
-            >
-              {stillSameLabel}
-            </button>
+        {metaPending ? (
+          <p role="status" className="py-4 text-base font-medium text-muted">
+            {t(lang, 'loadingPrices')}
+          </p>
+        ) : (
+          <div className="mt-5 flex flex-col gap-5 rounded-card border border-line bg-card p-5 shadow-sm">
+            <MarketItemPicker
+              lang={lang}
+              markets={
+                meta?.markets.map((m) => ({
+                  id: m.id,
+                  premise_code: '',
+                  name: m.name,
+                  market_type: m.market_type as 'pasar_basah' | 'mart',
+                  district: '',
+                  address: '',
+                  lat: null,
+                  lng: null,
+                  hours_json: {},
+                  status: 'active' as const,
+                  market_subtype: null,
+                  confirm_count: 0,
+                })) ?? []
+              }
+              items={items}
+              marketId={marketId}
+              itemId={itemCode}
+              onMarketChange={setMarketId}
+              onItemChange={setItemCode}
+            />
 
-            <div>
-              <h3 className="text-[16px] font-semibold mb-2">{tf(lang, 'adjustRm', { step: STEP.toFixed(2) })}</h3>
-              {rm == null ? (
-                <p role="status" className="text-[16px] font-medium text-muted py-2">
-                  {t(lang, 'loadingPrices')}
+            {/* Reference price (design doc §05) */}
+            {refRm != null && (
+              <div className="rounded-control bg-savings p-4">
+                <p className="text-xs font-semibold text-muted">{t(lang, 'updateReference')}</p>
+                <p className="rm-nums mt-0.5 text-xl font-extrabold text-emerald">
+                  RM {refRm.toFixed(2)} {item ? `/ ${item.unit}` : ''}
                 </p>
-              ) : (
-                <RmStepper lang={lang} initialRm={rm} step={STEP} onChange={setRm} />
-              )}
-              <button
-                type="button"
-                disabled={submitting || rm == null}
-                onClick={() => rm != null && submit(rm, 'tap')}
-                className="mt-3 min-h-[48px] rounded-control bg-emerald text-white text-[16px] font-bold disabled:opacity-40 w-full"
-              >
-                {submitting ? t(lang, 'updating') : t(lang, 'confirmUpdate')}
-              </button>
+              </div>
+            )}
+
+            {/* Exact numeric entry + ±RM 0.50 (design doc §05) */}
+            <div>
+              <label htmlFor="price" className="text-sm font-bold text-muted">
+                {t(lang, 'updateTodayPrice')}
+              </label>
+              <div className="mt-1 flex items-stretch gap-2">
+                <button
+                  type="button"
+                  aria-label={tf(lang, 'adjustRm', { step: STEP.toFixed(2) }) + ' −'}
+                  onClick={() => adjust(-STEP)}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-control border border-line text-ink active:scale-95"
+                >
+                  <Minus size={18} aria-hidden="true" />
+                </button>
+                <input
+                  id="price"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0"
+                  value={priceText}
+                  onChange={(e) => {
+                    setPriceText(e.target.value);
+                    setTouched(true);
+                    setDetected(null);
+                    setReviewed(false);
+                  }}
+                  placeholder="0.00"
+                  aria-describedby="price-hint"
+                  className="rm-nums h-12 w-full rounded-control border border-line bg-card px-4 text-center text-2xl font-extrabold text-ink outline-none focus:border-emerald"
+                />
+                <button
+                  type="button"
+                  aria-label={tf(lang, 'adjustRm', { step: STEP.toFixed(2) }) + ' +'}
+                  onClick={() => adjust(STEP)}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-control border border-line text-ink active:scale-95"
+                >
+                  <Plus size={18} aria-hidden="true" />
+                </button>
+              </div>
+              <p id="price-hint" className="mt-1.5 text-xs font-medium text-muted">
+                {touched && valid && refRm != null && parseFloat(priceText) === refRm && !detected
+                  ? t(lang, 'updateSame')
+                  : t(lang, 'updateExactHint')}
+              </p>
             </div>
 
+            {/* One-tap same-price confirmation */}
+            <button
+              type="button"
+              disabled={submitting || refRm == null}
+              onClick={() => refRm != null && submit(refRm, 'still_same')}
+              className="min-h-[48px] w-full rounded-control bg-savings text-base font-bold text-emerald disabled:opacity-40"
+            >
+              {refRm != null ? tf(lang, 'stillSame', { rm: refRm.toFixed(2) }) : t(lang, 'loadingPrices')}
+            </button>
+
+            {/* Optional AI-assisted photo with mandatory review */}
             <div>
-              <h3 className="text-[16px] font-semibold mb-1">{t(lang, 'snapPrice')}</h3>
-              <p className="text-[14px] font-medium text-muted mb-2">{t(lang, 'scanHint')}</p>
-              <label className="block min-h-[48px] rounded-control bg-terracotta text-white text-[16px] font-bold flex items-center justify-center">
-                {t(lang, 'scanTitle')}
+              <label className="flex cursor-pointer items-center gap-3 rounded-control border border-dashed border-emerald/40 bg-savings/50 p-4">
+                <Camera size={22} aria-hidden="true" className="text-emerald" />
+                <span>
+                  <span className="block text-sm font-bold text-emerald">{t(lang, 'snapPrice')}</span>
+                  <span className="block text-xs font-medium text-muted">{t(lang, 'updatePhotoHint')}</span>
+                </span>
                 <input
                   type="file"
                   accept="image/*"
@@ -275,48 +346,113 @@ function UpdateScreen() {
                   }}
                 />
               </label>
+
               {scanning && (
-                <p role="status" className="text-[14px] font-medium text-muted mt-2">
+                <p role="status" className="mt-2 text-sm font-medium text-muted">
                   {t(lang, 'scanUploading')}
                 </p>
               )}
               {scanFailed && (
-                <p role="alert" className="text-[14px] font-bold text-high mt-2">
+                <p role="alert" className="mt-2 text-sm font-bold text-high">
                   {t(lang, 'scanFallback')}
                 </p>
               )}
+
+              {photo && detected != null && (
+                <div className="mt-3 rounded-control border border-line bg-card p-3">
+                  <div className="flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photo}
+                      alt={t(lang, 'scanHint')}
+                      className="h-16 w-16 rounded-control object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1 text-sm font-bold">
+                        <Sparkles size={14} aria-hidden="true" className="text-terracotta" />
+                        {tf(lang, 'updatePhotoDetected', { price: `RM ${detected.toFixed(2)}` })}
+                      </p>
+                      <p className="text-xs font-medium text-muted">{t(lang, 'updateReview')}</p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={t(lang, 'removeItem')}
+                      onClick={() => {
+                        setPhoto(null);
+                        setDetected(null);
+                        setReviewed(false);
+                      }}
+                      className="flex h-11 w-11 items-center justify-center rounded-control text-muted/60 hover:bg-savings"
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </button>
+                  </div>
+                  {!reviewed && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPriceText(detected.toFixed(2));
+                        setTouched(true);
+                        setReviewed(true);
+                      }}
+                      className="mt-2 h-11 w-full rounded-control bg-terracotta text-sm font-bold text-white hover:bg-terracotta/90"
+                    >
+                      {lang === 'ms' ? 'Guna harga ini' : 'Use this price'}
+                    </button>
+                  )}
+                  {reviewed && (
+                    <p className="mt-2 flex items-center gap-1 text-xs font-bold text-emerald">
+                      <CheckCircle2 size={14} aria-hidden="true" />
+                      {lang === 'ms' ? 'Disemak dan digunakan' : 'Reviewed and applied'}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
+            {/* ONE primary action (design doc §05) */}
             <button
               type="button"
-              disabled={submitting}
-              onClick={flag}
-              className="min-h-[48px] rounded-control bg-card border border-spike text-spike text-[16px] font-bold disabled:opacity-40"
+              disabled={submitting || !valid}
+              onClick={() => refRm != null && submit(parseFloat(priceText), detected != null && reviewed ? 'ai_snap' : 'tap')}
+              className="h-12 w-full rounded-control bg-emerald text-base font-bold text-white shadow-sm hover:bg-emerald-hover disabled:opacity-40"
             >
-              {t(lang, 'wrongPrice')}
+              {submitting ? t(lang, 'updating') : t(lang, 'updateSubmit')}
             </button>
-          </section>
 
-          <div aria-live="polite">{submitting && <p role="status">{t(lang, 'updating')}</p>}</div>
+            {/* Separate secondary wrong-price report */}
+            <div className="border-t border-line/60 pt-4">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={flag}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-control text-sm font-semibold text-muted hover:bg-savings hover:text-emerald disabled:opacity-40"
+              >
+                <Flag size={14} aria-hidden="true" />
+                {t(lang, 'wrongPrice')}
+              </button>
+              <p className="mt-1 text-center text-xs font-medium text-muted">{t(lang, 'updateWrongHint')}</p>
+            </div>
+          </div>
+        )}
+
+        <div aria-live="polite" className="mt-4">
+          {submitting && <p role="status">{t(lang, 'updating')}</p>}
+        </div>
+        <div className="mt-2">
           <VerdictBanner lang={lang} outcome={outcome} />
-          <a
-            href="/"
-            className="min-h-[48px] flex items-center justify-center rounded-control border border-line bg-card text-emerald text-[16px] font-bold"
-          >
-            {t(lang, 'backToBasket')}
-          </a>
-        </>
-      )}
+        </div>
+      </div>
+
+      <BottomNav lang={lang} />
     </div>
   );
 }
 
 export default function UpdatePage() {
   return (
-    <Suspense fallback={<p className="text-[16px] font-medium text-muted p-4">Loading...</p>}>
-      <main className="mx-auto max-w-md px-4 py-4">
-        <UpdateScreen />
-      </main>
+    <Suspense fallback={<p className="text-base font-medium text-muted p-4">Loading...</p>}>
+      <UpdateScreen />
     </Suspense>
   );
 }

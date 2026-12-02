@@ -5,19 +5,20 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        paper: '#F7F6F2',
+        paper: '#F6F7F2',
         card: '#FFFFFF',
-        ink: '#1C1F1D',
+        ink: '#172B23',
         muted: '#4A514D',
         emerald: {
-          DEFAULT: '#166534',
-          hover: '#14532D',
+          DEFAULT: '#17633D',
+          hover: '#135233',
           active: '#0F3F22',
         },
         terracotta: {
-          DEFAULT: '#C2410C',
-          tint: '#FFF7ED',
+          DEFAULT: '#E58A39',
+          tint: '#FDF3E8',
         },
+        savings: '#DCEFE1',
         fair: '#15803D',
         high: '#B45309',
         spike: '#B91C1C',
@@ -27,9 +28,12 @@ const config: Config = {
         jakarta: ['var(--font-jakarta)', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
-        card: '8px',
-        control: '6px',
-        badge: '4px',
+        card: '16px',
+        control: '12px',
+        badge: '6px',
+      },
+      maxWidth: {
+        dashboard: '1280px',
       },
     },
   },
