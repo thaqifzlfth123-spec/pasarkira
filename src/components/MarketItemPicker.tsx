@@ -2,6 +2,7 @@
 
 import type { Item, Lang, Market } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { ItemIcon } from './ItemIcon';
 
 interface Props {
   lang: Lang;
@@ -48,9 +49,12 @@ export function MarketItemPicker({ lang, markets, items, marketId, itemId, onMar
           </select>
         </label>
         {item && (
-          <p className="text-[16px] font-semibold">
-            {lang === 'ms' ? item.name_bm : item.name_en}{' '}
-            <span className="text-[14px] font-medium text-muted">({item.unit})</span>
+          <p className="flex items-center gap-2 min-w-0 text-[16px] font-semibold">
+            <ItemIcon item={item} />
+            <span className="truncate">
+              {lang === 'ms' ? item.name_bm : item.name_en}{' '}
+              <span className="text-[14px] font-medium text-muted">({item.unit})</span>
+            </span>
           </p>
         )}
       </div>

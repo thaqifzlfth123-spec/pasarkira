@@ -11,6 +11,7 @@ Parents shopping weekly don't compare one item at a time. PasarKira totals a **w
 - **Basket comparison:** pick staples, see the RM total ranked across markets, per item, with source badges (Live, KPDN Baseline, Estimated)
 - **Price-Spike Shield:** every price is labeled Fair (<= +9%), High (+10-24%) or Spike (+25%) versus the OpenDOSM district median, always with words, never color alone
 - **Local Trader Spotlight:** a banner with exact RM savings whenever a wet market beats the mart on your basket
+- **Item icons:** every staple has a matching flat vector icon, with category fallbacks
 - **Live price updates at the stall:** 1-tap "Still same price" confirm, or an RM stepper; a sanity guardrail rejects garbage prices (<= 0 or > 3x median) into a moderation queue
 - **Crowd flags:** two independent wrong-price flags auto-revert a bad report to baseline
 - **Map (v2):** Google-Maps-style full-bleed Leaflet/OSM map with search, category filters, near-me location, and teardrop pins (emerald: wet market, terracotta: mart, amber: pending user addition)

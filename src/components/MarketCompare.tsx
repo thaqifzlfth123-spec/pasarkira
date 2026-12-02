@@ -81,6 +81,8 @@ export function MarketCompare({ lang, data, itemsMeta }: Props) {
                       lang={lang}
                       name={name}
                       unit={meta.unit}
+                      item_code={meta.item_code}
+                      category={meta.category}
                       qty={i.qty}
                       price={i.price_rm}
                       badge={i.badge}

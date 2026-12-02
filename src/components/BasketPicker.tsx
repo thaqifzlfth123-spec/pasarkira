@@ -3,6 +3,7 @@
 import type { Item, Lang } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import type { BasketEntry } from '@/lib/basket-store';
+import { ItemIcon } from './ItemIcon';
 
 interface Props {
   lang: Lang;
@@ -47,8 +48,11 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
               key={entry.item_id}
               className="flex items-center justify-between gap-3 border border-line rounded-control px-3 min-h-[48px]"
             >
-              <span className="text-[19px] font-semibold">
-                {name} <span className="text-[14px] font-medium text-muted">({item.unit})</span>
+              <span className="flex items-center gap-2 min-w-0">
+                <ItemIcon item={item} />
+                <span className="text-[19px] font-semibold truncate">
+                  {name} <span className="text-[14px] font-medium text-muted">({item.unit})</span>
+                </span>
               </span>
               <span className="flex items-center gap-2">
                 <button
