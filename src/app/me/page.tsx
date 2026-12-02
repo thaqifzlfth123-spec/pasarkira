@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Settings as SettingsIcon } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { t } from '@/lib/i18n';
-import { loadLang, loadBasket } from '@/lib/basket-store';
+import { loadLang, loadBasket, subscribeLang } from '@/lib/basket-store';
 import type { Lang } from '@/lib/types';
 
 export default function MePage() {
@@ -18,6 +18,7 @@ export default function MePage() {
     setLang(loadLang());
     setBasketCount(loadBasket().length);
     import('@/lib/client-hash').then(({ clientHash }) => setClientId(clientHash().slice(0, 8)));
+    return subscribeLang(setLang);
   }, []);
 
   // No account: contributions are keyed to this phone via clientHash and
@@ -36,7 +37,7 @@ export default function MePage() {
           </dl>
         ) : (
           <p role="status" className="text-[16px] font-medium text-muted">
-            {t(lang, 'mapLoading')}
+            {t(lang, 'loadingMarkets')}
           </p>
         )}
         {clientId && (

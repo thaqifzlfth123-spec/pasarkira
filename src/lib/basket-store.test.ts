@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { loadBasket, saveBasket, loadLang, saveLang } from './basket-store';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { loadBasket, saveBasket, loadLang, saveLang, subscribeLang, DEFAULT_BASKET_CODES } from './basket-store';
 
 describe('basket-store', () => {
   beforeEach(() => {
@@ -38,5 +38,20 @@ describe('basket-store', () => {
     expect(loadLang()).toBe('ms');
     saveLang('en');
     expect(loadLang()).toBe('en');
+  });
+
+  it('subscribeLang notifies listeners immediately when saveLang changes', () => {
+    const spy = vi.fn();
+    const unsub = subscribeLang(spy);
+    saveLang('en');
+    expect(spy).toHaveBeenCalledWith('en');
+    unsub();
+    saveLang('ms');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes the 6 starter staple codes', () => {
+    expect(DEFAULT_BASKET_CODES).toHaveLength(6);
+    expect(DEFAULT_BASKET_CODES).toContain('od-ayamstandard');
   });
 });

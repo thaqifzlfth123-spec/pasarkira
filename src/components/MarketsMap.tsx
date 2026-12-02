@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useMap, MapContainer, TileLayer, Marker, Popup, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -16,6 +17,7 @@ interface MapMarket {
   lng: number | null;
   market_type: string;
   distance_km?: number;
+  basket_total_rm?: number;
 }
 
 function pinIcon(status: string, marketType: string): L.DivIcon {
@@ -38,40 +40,66 @@ function pinIcon(status: string, marketType: string): L.DivIcon {
 
 function MapRefly({ center }: { center: GeoPoint }) {
   const map = useMap();
-  // Re-center when the user's position arrives (near-me behavior).
-  map.setView([center.lat, center.lng], map.getZoom(), { animate: true });
+  useEffect(() => {
+    map.setView([center.lat, center.lng], map.getZoom(), { animate: true });
+  }, [map, center.lat, center.lng]);
   return null;
 }
 
 /**
  * Leaflet map, browser-only (loaded via next/dynamic ssr:false).
- * Google-Maps-style chrome: floating zoom buttons, locate button, pins.
+ * Wrapped in an isolated stacking context so Leaflet panes never cover BottomNav.
  */
-export function MarketsMap({ center, markets, lang }: { center: GeoPoint; markets: MapMarket[]; lang: Lang }) {
+export function MarketsMap({
+  center,
+  markets,
+  lang,
+  onSelectMarket,
+}: {
+  center: GeoPoint;
+  markets: MapMarket[];
+  lang: Lang;
+  onSelectMarket?: (id: string) => void;
+}) {
   const pins = markets.filter((m) => m.lat != null && m.lng != null);
   return (
-    <MapContainer center={[center.lat, center.lng]} zoom={13} style={{ height: '100%' }} zoomControl={false}>
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-      <ZoomControl position="topright" />
-      <MapRefly center={center} />
-      {pins.map((m) => (
-        <Marker
-          key={m.id}
-          position={[m.lat as number, m.lng as number]}
-          icon={pinIcon(m.status, m.market_type)}
-        >
-          <Popup>
-            <span className="font-bold">{m.name}</span>
-            {m.status === 'pending' ? ` · ${t(lang, 'newMarketLabel')}` : ''}
-            {m.distance_km != null ? ` · ${m.distance_km} ${t(lang, 'distanceKm')}` : ''}
-            <br />
-            <Link href={`/market/${m.id}`}>{t(lang, 'marketDetails')}</Link>
-          </Popup>
-        </Marker>
-      ))}
-    </MapContainer>
+    <div className="isolate h-full w-full">
+      <MapContainer center={[center.lat, center.lng]} zoom={13} style={{ height: '100%', width: '100%' }} zoomControl={false}>
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <ZoomControl position="topright" />
+        <MapRefly center={center} />
+        {pins.map((m) => (
+          <Marker
+            key={m.id}
+            position={[m.lat as number, m.lng as number]}
+            icon={pinIcon(m.status, m.market_type)}
+            eventHandlers={
+              onSelectMarket
+                ? {
+                    click: () => onSelectMarket(m.id),
+                  }
+                : undefined
+            }
+          >
+            <Popup>
+              <span className="font-bold">{m.name}</span>
+              {m.status === 'pending' ? ` · ${t(lang, 'newMarketLabel')}` : ''}
+              {m.distance_km != null ? ` · ${m.distance_km.toFixed(1)} ${t(lang, 'distanceKm')}` : ''}
+              {m.basket_total_rm != null ? (
+                <>
+                  <br />
+                  <span className="font-bold text-emerald">RM {m.basket_total_rm.toFixed(2)}</span>
+                </>
+              ) : null}
+              <br />
+              <Link href={`/market/${m.id}`}>{t(lang, 'marketDetails')}</Link>
+            </Popup>
+          </Marker>
+        ))}
+      </MapContainer>
+    </div>
   );
 }

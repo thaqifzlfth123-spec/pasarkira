@@ -65,4 +65,29 @@ describe('BasketPicker', () => {
     );
     expect(screen.getAllByRole('button', { name: /kuantiti/i }).length).toBeGreaterThan(0);
   });
+
+  it('matches English keywords like "cooking oil" in search', () => {
+    const onChange = vi.fn();
+    render(
+      <BasketPicker lang="en" basket={firstSix} allItems={CATALOG} onChange={onChange} />,
+    );
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'cooking oil' } });
+    const option = screen.getByRole('button', { name: /Minyak Masak Sawit/i });
+    fireEvent.click(option);
+    const oil = CATALOG.find((i) => i.item_code === 'od-minyaksawit')!;
+    expect(onChange).toHaveBeenCalledWith([...firstSix, { item_id: oil.id, qty: 1 }]);
+  });
+
+  it('Add item button opens quick-add chips for 1-tap adding', () => {
+    const onChange = vi.fn();
+    render(
+      <BasketPicker lang="en" basket={firstSix} allItems={CATALOG} onChange={onChange} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /add item/i }));
+    const chip = screen.getByRole('button', { name: /Minyak Masak Sawit/i });
+    fireEvent.click(chip);
+    const oil = CATALOG.find((i) => i.item_code === 'od-minyaksawit')!;
+    expect(onChange).toHaveBeenCalledWith([...firstSix, { item_id: oil.id, qty: 1 }]);
+  });
 });

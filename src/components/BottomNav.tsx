@@ -24,7 +24,7 @@ export function BottomNav({ lang }: { lang: Lang }) {
   return (
     <nav
       aria-label="primary"
-      className="fixed bottom-0 inset-x-0 z-50 border-t border-line bg-card lg:hidden safe-bottom"
+      className="fixed bottom-0 inset-x-0 z-[1100] border-t border-line bg-card/95 backdrop-blur lg:hidden safe-bottom"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {TABS.map((tab) => {

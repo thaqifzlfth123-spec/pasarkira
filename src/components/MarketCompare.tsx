@@ -14,7 +14,7 @@ interface Props {
 }
 
 function hoursSince(iso: string): number {
-  return Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60)));
+  return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60)));
 }
 
 /**
@@ -34,9 +34,11 @@ export function MarketCompare({ lang, data, itemsMeta }: Props) {
   const ranked = [...data.markets].sort((a, b) => a.basket_total_rm - b.basket_total_rm);
   const maxTotal = Math.max(...data.markets.map((m) => m.basket_total_rm), 0.01);
 
+  const compareHeading = tf(lang, 'compareMarketsTitle', { n: ranked.length });
+
   return (
-    <section aria-label={t(lang, 'compareTitle')} className="flex flex-col gap-6">
-      <h2 className="text-2xl font-bold">{t(lang, 'compareTitle')}</h2>
+    <section aria-label={compareHeading} className="flex flex-col gap-6">
+      <h2 className="text-2xl font-bold">{compareHeading}</h2>
 
       {/* Savings banner (design doc §03: savings before detailed prices) */}
       {spotlight && winner && mart && spotlight.savingsRm > 0 && (

@@ -26,6 +26,7 @@ export interface CompareResponse {
   spotlight: { winnerMarketId: string; savingsRm: number } | null;
   items_meta: Array<{
     id: string;
+    item_code?: string;
     name_bm: string;
     name_en: string;
     unit: string;
@@ -122,7 +123,14 @@ export async function GET(request: Request): Promise<NextResponse> {
 
     const itemsMeta = allItems
       .filter((i) => basket.some((b) => b.item_id === i.id))
-      .map(({ id, name_bm, name_en, unit, category }) => ({ id, name_bm, name_en, unit, category }));
+      .map(({ id, item_code, name_bm, name_en, unit, category }) => ({
+        id,
+        item_code,
+        name_bm,
+        name_en,
+        unit,
+        category,
+      }));
 
     return NextResponse.json({
       markets: marketTotals,

@@ -2,6 +2,16 @@ import type { Lang } from './types';
 
 const BASKET_KEY = 'pasarkira_basket_v1';
 const LANG_KEY = 'pasarkira_lang';
+const LANG_EVENT = 'pasarkira:lang';
+
+export const DEFAULT_BASKET_CODES = [
+  'od-ikankembung',
+  'od-ayamstandard',
+  'od-telurgredb',
+  'od-kangkung',
+  'od-sawi',
+  'od-beras',
+] as const;
 
 export interface BasketEntry {
   item_id: string;
@@ -43,4 +53,25 @@ export function loadLang(): Lang {
 
 export function saveLang(lang: Lang): void {
   localStorage.setItem(LANG_KEY, lang);
+  if (typeof window !== 'undefined') {
+    document.documentElement.lang = lang;
+    window.dispatchEvent(new CustomEvent<Lang>(LANG_EVENT, { detail: lang }));
+  }
+}
+
+export function subscribeLang(callback: (lang: Lang) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onCustom = (e: Event) => {
+    const next = (e as CustomEvent<Lang>).detail;
+    callback(next === 'en' ? 'en' : 'ms');
+  };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === LANG_KEY) callback(loadLang());
+  };
+  window.addEventListener(LANG_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(LANG_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
 }

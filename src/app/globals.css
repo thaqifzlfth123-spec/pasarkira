@@ -76,3 +76,13 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
+
+/* Keep Leaflet zoom controls below mobile search bar + filter chips */
+.map-mobile-chrome .leaflet-top {
+  top: 120px;
+}
+
+/* Hide Chromium 135+ native picker-icon when using custom chevron */
+select.appearance-none::picker-icon {
+  display: none;
+}

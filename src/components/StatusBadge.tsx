@@ -16,7 +16,7 @@ export function SpikeBadge({ lang, tier, pct }: { lang: Lang; tier: SpikeTier; p
   const pctText = pct != null && pct > 0 ? ` +${pct}%` : pct != null && pct < 0 ? ` ${pct}%` : '';
   return (
     <span
-      className={`inline-block rounded-badge border px-2 py-0.5 text-[14px] font-bold ${TIER_CLASS[tier]}`}
+      className={`inline-block rounded-badge border px-2 py-0.5 text-xs font-bold ${TIER_CLASS[tier]}`}
     >
       {label}
       {pctText}
@@ -26,30 +26,40 @@ export function SpikeBadge({ lang, tier, pct }: { lang: Lang; tier: SpikeTier; p
 
 export function SourceBadge({ lang, badge, hoursAgo }: { lang: Lang; badge: 'live' | 'baseline' | 'estimated' | 'none'; hoursAgo?: number }) {
   if (badge === 'live') {
+    const h = hoursAgo ?? 0;
+    const isOld = h >= 24;
+    const label =
+      h < 1
+        ? t(lang, 'liveJustNow')
+        : isOld
+          ? t(lang, 'priceDaysAgo').replace('{d}', String(Math.max(1, Math.round(h / 24))))
+          : t(lang, 'liveBadge').replace('{h}', String(Math.max(1, h)));
     return (
-      <span className="inline-block rounded-badge border border-emerald text-emerald px-2 py-0.5 text-[14px] font-bold bg-card">
-        {hoursAgo != null && hoursAgo < 1
-          ? t(lang, 'liveJustNow')
-          : t(lang, 'liveBadge').replace('{h}', String(hoursAgo ?? 1))}
+      <span
+        className={`inline-block rounded-badge border px-2 py-0.5 text-xs font-bold bg-card ${
+          isOld ? 'border-muted text-muted' : 'border-emerald text-emerald'
+        }`}
+      >
+        {label}
       </span>
     );
   }
   if (badge === 'baseline') {
     return (
-      <span className="inline-block rounded-badge border border-muted text-muted px-2 py-0.5 text-[14px] font-bold bg-card">
+      <span className="inline-block rounded-badge border border-muted text-muted px-2 py-0.5 text-xs font-bold bg-card">
         {t(lang, 'baselineBadge')}
       </span>
     );
   }
   if (badge === 'estimated') {
     return (
-      <span className="inline-block rounded-badge border border-high text-high px-2 py-0.5 text-[14px] font-bold bg-card">
+      <span className="inline-block rounded-badge border border-high text-high px-2 py-0.5 text-xs font-bold bg-card">
         {t(lang, 'estimatedBadge')}
       </span>
     );
   }
   return (
-    <span className="inline-block rounded-badge border border-line text-muted px-2 py-0.5 text-[14px] font-bold bg-card">
+    <span className="inline-block rounded-badge border border-line text-muted px-2 py-0.5 text-xs font-bold bg-card">
       {t(lang, 'noPrice')}
     </span>
   );

@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { ChevronDown, Camera, CheckCircle2, Sparkles, Minus, Plus, Flag, X } from 'lucide-react';
 import { CATALOG_BY_CODE } from '@/lib/catalog';
 import { t, tf } from '@/lib/i18n';
-import { loadLang, saveLang } from '@/lib/basket-store';
+import { loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
 import { clientHash } from '@/lib/client-hash';
 import { useMeta } from '@/lib/use-meta';
 import type { Lang } from '@/lib/types';
@@ -56,6 +56,7 @@ function UpdateScreen() {
 
   useEffect(() => {
     setLang(loadLang());
+    return subscribeLang(setLang);
   }, []);
 
   // Default market + item once meta arrives; URL deep-link uses DB ids.

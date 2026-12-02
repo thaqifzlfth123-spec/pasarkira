@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { Search, Plus, Minus, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Search, Plus, Minus, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
 import type { Item, Lang } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { formatItemUnit, matchesItemQuery } from '@/lib/catalog';
 import type { BasketEntry } from '@/lib/basket-store';
 import { ItemIcon } from './ItemIcon';
 
@@ -14,22 +15,50 @@ interface Props {
   onChange: (basket: BasketEntry[]) => void;
 }
 
+const POPULAR_EXTRA_CODES = [
+  'od-minyaksawit',
+  'od-bawangmerah',
+  'od-bawangputih',
+  'od-chilipadi',
+  'od-gulapasir',
+  'od-telurgredb2',
+  'od-ikansiakap',
+  'od-tomato',
+  'od-halia',
+  'od-kentang',
+  'od-santan',
+  'od-ikanbilis',
+];
+
 /**
- * Editable basket (design doc §03): compact quantity controls, searchable
- * add-item selection, device-local persistence handled by the parent.
+ * Editable basket (design doc §03):
+ * - Mobile-first rows: full item name + unit never truncated on 390px screens,
+ *   stepper controls stay >= 44x44px tap targets.
+ * - Bilingual EN/BM keyword search + 1-tap Quick Add staple chips.
  */
 export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
   const [query, setQuery] = useState('');
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const byId = Object.fromEntries(allItems.map((i) => [i.id, i]));
   const inBasket = new Set(basket.map((b) => b.item_id));
-  const results = query
-    ? allItems.filter(
-        (i) =>
-          !inBasket.has(i.id) &&
-          (i.name_en.toLowerCase().includes(query.toLowerCase()) ||
-            i.name_bm.toLowerCase().includes(query.toLowerCase())),
-      )
+  const trimmed = query.trim();
+
+  const results = trimmed
+    ? allItems.filter((i) => !inBasket.has(i.id) && matchesItemQuery(i, trimmed))
     : [];
+  const alreadyInBasketMatch =
+    trimmed && results.length === 0
+      ? allItems.some((i) => inBasket.has(i.id) && matchesItemQuery(i, trimmed))
+      : false;
+
+  const availableItems = allItems.filter((i) => !inBasket.has(i.id));
+  const quickPickItems = [
+    ...POPULAR_EXTRA_CODES.map((code) => availableItems.find((i) => i.item_code === code)).filter(
+      (i): i is Item => Boolean(i),
+    ),
+    ...availableItems.filter((i) => !POPULAR_EXTRA_CODES.includes(i.item_code)),
+  ].slice(0, 12);
 
   function setQty(itemId: string, qty: number) {
     if (qty <= 0) {
@@ -46,10 +75,10 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
     }
   }
 
-  const searchLabel = lang === 'ms' ? 'Cari barang' : 'Search groceries';
+  const searchLabel = lang === 'ms' ? 'Cari barang (ayam, minyak)' : 'Search (chicken, oil, egg)';
 
   return (
-    <section aria-label={t(lang, 'basketTitle')} className="rounded-card border border-line bg-card p-5 shadow-sm">
+    <section aria-label={t(lang, 'basketTitle')} className="rounded-card border border-line bg-card p-4 shadow-sm sm:p-5">
       <h2 className="text-2xl font-bold">{t(lang, 'basketTitle')}</h2>
       <p className="mt-0.5 text-sm font-medium text-muted">
         {basket.length} {t(lang, 'itemsCount')} · {t(lang, 'savedLocally')}
@@ -64,21 +93,25 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
           const item = byId[entry.item_id];
           if (!item) return null;
           const name = lang === 'ms' ? item.name_bm : item.name_en;
+          const unit = formatItemUnit(item);
           return (
-            <li key={entry.item_id} className="flex items-center justify-between gap-3 py-3">
+            <li
+              key={entry.item_id}
+              className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+            >
               <div className="flex min-w-0 items-center gap-2.5">
                 <ItemIcon item={item} />
                 <div className="min-w-0">
-                  <p className="truncate text-base font-semibold">{name}</p>
-                  <p className="text-sm font-medium text-muted">({item.unit})</p>
+                  <p className="text-base font-semibold leading-snug">{name}</p>
+                  <p className="text-sm font-medium text-muted">({unit})</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center justify-end gap-1.5 sm:shrink-0">
                 <button
                   type="button"
                   aria-label={`${t(lang, 'qty')}: ${name} -1`}
                   onClick={() => setQty(entry.item_id, entry.qty - 1)}
-                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-[19px] font-bold active:scale-95 active:bg-paper"
+                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-[19px] font-bold transition active:scale-95 active:bg-paper"
                 >
                   <Minus size={18} aria-hidden="true" />
                 </button>
@@ -89,7 +122,7 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
                   type="button"
                   aria-label={`${t(lang, 'qty')}: ${name} +1`}
                   onClick={() => setQty(entry.item_id, entry.qty + 1)}
-                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-[19px] font-bold active:scale-95 active:bg-paper"
+                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-[19px] font-bold transition active:scale-95 active:bg-paper"
                 >
                   <Plus size={18} aria-hidden="true" />
                 </button>
@@ -97,7 +130,7 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
                   type="button"
                   aria-label={`${t(lang, 'removeItem')}: ${name}`}
                   onClick={() => setQty(entry.item_id, 0)}
-                  className="flex h-11 w-11 items-center justify-center rounded-control text-muted/60 hover:bg-savings hover:text-emerald"
+                  className="flex h-11 w-11 items-center justify-center rounded-control text-muted/60 transition hover:bg-savings hover:text-emerald active:scale-95"
                 >
                   <Trash2 size={18} aria-hidden="true" />
                 </button>
@@ -107,7 +140,7 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
         })}
       </ul>
 
-      {/* Searchable add-item (design doc §03: searchable add-item selection) */}
+      {/* Searchable add-item (EN + BM keywords) */}
       <div className="relative mt-4">
         <Search
           size={18}
@@ -115,6 +148,7 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
           className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
         />
         <input
+          ref={inputRef}
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -122,9 +156,9 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
           aria-label={searchLabel}
           className="h-12 w-full rounded-control border border-line bg-paper pl-10 pr-4 text-base outline-none placeholder:text-muted focus:border-emerald"
         />
-        {results.length > 0 && (
+        {trimmed && results.length > 0 && (
           <ul
-            className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-control border border-line bg-card shadow-lg"
+            className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-control border border-line bg-card shadow-lg"
             role="listbox"
             aria-label={t(lang, 'addItem')}
           >
@@ -133,24 +167,62 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
                 <button
                   type="button"
                   onClick={() => addItem(i.id)}
-                  className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold hover:bg-savings"
+                  className="flex min-h-[44px] w-full items-center justify-between px-4 py-2.5 text-left text-sm font-semibold hover:bg-savings"
                 >
                   <span>{lang === 'ms' ? i.name_bm : i.name_en}</span>
-                  <span className="font-medium text-muted">({i.unit})</span>
+                  <span className="font-medium text-muted">({formatItemUnit(i)})</span>
                 </button>
               </li>
             ))}
           </ul>
         )}
+        {trimmed && results.length === 0 && (
+          <p className="mt-1.5 text-sm font-medium text-muted" role="status">
+            {alreadyInBasketMatch
+              ? lang === 'ms'
+                ? 'Sudah ada dalam bakul anda'
+                : 'Already in your basket'
+              : t(lang, 'noMatchingItems')}
+          </p>
+        )}
       </div>
+
+      {/* 1-tap quick-add drawer for one-handed morning shopping */}
       <button
         type="button"
-        onClick={(e) => (e.currentTarget.previousElementSibling?.querySelector('input') as HTMLInputElement | null)?.focus()}
-        className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-control bg-savings text-base font-bold text-emerald"
+        aria-expanded={showQuickAdd}
+        onClick={() => {
+          setShowQuickAdd((v) => !v);
+          if (!showQuickAdd) inputRef.current?.focus();
+        }}
+        className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-control bg-savings text-base font-bold text-emerald transition active:scale-[0.99]"
       >
         <Plus size={18} aria-hidden="true" />
         {t(lang, 'addItem')}
+        {showQuickAdd ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
       </button>
+
+      {showQuickAdd && quickPickItems.length > 0 && (
+        <div className="mt-3 rounded-control border border-line/70 bg-paper/70 p-3">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">
+            {t(lang, 'quickAddTitle')}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {quickPickItems.map((i) => (
+              <button
+                key={i.id}
+                type="button"
+                onClick={() => addItem(i.id)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-control border border-line bg-card px-3 py-1.5 text-sm font-semibold text-ink transition hover:border-emerald/50 hover:bg-savings active:scale-95"
+              >
+                <Plus size={14} aria-hidden="true" className="text-emerald" />
+                <span>{lang === 'ms' ? i.name_bm : i.name_en}</span>
+                <span className="text-xs font-medium text-muted">({formatItemUnit(i)})</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

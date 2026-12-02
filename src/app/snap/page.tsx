@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { t } from '@/lib/i18n';
-import { loadLang } from '@/lib/basket-store';
+import { loadLang, subscribeLang } from '@/lib/basket-store';
 import type { Lang } from '@/lib/types';
 import { MarketItemPicker } from '@/components/MarketItemPicker';
 import { RmStepper } from '@/components/RmStepper';
@@ -47,6 +47,7 @@ function SnapScreen() {
 
   useEffect(() => {
     setLang(loadLang());
+    const unsub = subscribeLang(setLang);
     fetch('/api/meta')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('meta failed'))))
       .then((d: { markets: typeof markets; items: typeof items }) => {
@@ -57,6 +58,7 @@ function SnapScreen() {
         setItemCode(d.items[0]?.item_code ?? '');
       })
       .catch(() => setScanFailed(true));
+    return unsub;
   }, [params]);
 
   const snap = useCallback(async (file: File) => {

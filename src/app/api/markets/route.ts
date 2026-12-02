@@ -22,6 +22,7 @@ export async function GET(): Promise<NextResponse> {
           lng: m.lng ?? null,
           address: m.address,
           district: m.district,
+          hours_json: m.hours_json ?? {},
           confirm_count: m.confirm_count,
         })),
     });

@@ -2,6 +2,7 @@
 
 import type { EffectiveBadge, ItemCategory, Lang, SpikeTier } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { formatItemUnit } from '@/lib/catalog';
 import { SpikeBadge, SourceBadge } from './StatusBadge';
 import { ItemIcon } from './ItemIcon';
 
@@ -22,33 +23,33 @@ interface Props {
   category?: ItemCategory;
 }
 
+/**
+ * Breakdown item row: always surfaces unit, honest freshness, and Spike Shield
+ * badges inline so shoppers never have to guess-tap to verify price quality.
+ */
 export function ItemRow(props: Props) {
-  const { lang, name, unit, qty, price, badge, hoursAgo, tier, pct, expanded, onToggle, item_code, category } = props;
+  const { lang, name, unit, qty, price, badge, hoursAgo, tier, pct, item_code, category } = props;
+  const displayUnit = formatItemUnit({ item_code, unit });
   return (
-    <div className="border border-line rounded-control">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        className="w-full flex items-center justify-between gap-2 px-3 min-h-[48px] text-left"
-      >
-        <span className="flex items-center gap-2 min-w-0">
+    <div className="rounded-control border border-line bg-card px-3 py-2.5">
+      <div className="flex items-start justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           {item_code && category && <ItemIcon item={{ item_code, category }} />}
-          <span className="text-[16px] font-semibold truncate">
-            {name} <span className="text-[14px] font-medium text-muted">×{qty}</span>
+          <span className="text-[15px] font-semibold leading-snug">
+            {name}{' '}
+            <span className="text-xs font-medium text-muted">
+              ({displayUnit}) ×{qty}
+            </span>
           </span>
         </span>
-        <span className="rm-nums text-[16px] font-bold">
+        <span className="rm-nums shrink-0 text-[15px] font-bold text-ink">
           {price != null ? `RM ${(price * qty).toFixed(2)}` : t(lang, 'noPrice')}
         </span>
-      </button>
-      {expanded && (
-        <div className="px-3 pb-3 flex items-center gap-2 flex-wrap">
-          <SourceBadge lang={lang} badge={badge} hoursAgo={hoursAgo} />
-          {tier && <SpikeBadge lang={lang} tier={tier} pct={pct} />}
-          <span className="text-[14px] font-medium text-muted">({unit})</span>
-        </div>
-      )}
+      </div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-0 sm:pl-8">
+        <SourceBadge lang={lang} badge={badge} hoursAgo={hoursAgo} />
+        {tier && <SpikeBadge lang={lang} tier={tier} pct={pct} />}
+      </div>
     </div>
   );
 }

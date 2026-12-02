@@ -28,7 +28,7 @@ const RAW: Array<Omit<Item, 'id'>> = [
   { item_code: 'od-halia', name_bm: 'Halia', name_en: 'Halia', category: 'sayur', unit: '1kg' },
   { item_code: 'od-kentang', name_bm: 'Kentang', name_en: 'Kentang', category: 'sayur', unit: '1kg' },
   // Dry kitchen staples
-  { item_code: 'od-minyaksawit', name_bm: 'Minyak Masak Sawit', name_en: 'Minyak Masak Sawit', category: 'kering', unit: '5kg / 1kg' },
+  { item_code: 'od-minyaksawit', name_bm: 'Minyak Masak Sawit', name_en: 'Minyak Masak Sawit', category: 'kering', unit: '5kg' },
   { item_code: 'od-beras', name_bm: 'Beras Tempatan/Import', name_en: 'Beras Tempatan/Import', category: 'kering', unit: '5kg' },
   { item_code: 'od-gulapasir', name_bm: 'Gula Pasir', name_en: 'Gula Pasir', category: 'kering', unit: '1kg' },
   { item_code: 'od-tepunggandum', name_bm: 'Tepung Gandum', name_en: 'Tepung Gandum', category: 'kering', unit: '1kg' },
@@ -62,3 +62,58 @@ export const CATEGORIES: Array<{ id: ItemCategory; label_bm: string; label_en: s
   { id: 'ayam', label_bm: 'Ayam & Telur', label_en: 'Chicken & Eggs' },
   { id: 'kering', label_bm: 'Barang Kering', label_en: 'Dry Goods' },
 ];
+
+/**
+ * Bilingual search aliases keyed by item_code so English shoppers can search
+ * "chicken", "oil", "eggs", "onion", "fish" even when DB rows store Malay names.
+ */
+export const ITEM_SEARCH_ALIASES: Record<string, string[]> = {
+  'od-ikankembung': ['mackerel', 'fish', 'ikan'],
+  'od-ikansiakap': ['seabass', 'sea bass', 'barramundi', 'fish', 'ikan'],
+  'od-ikanselayang': ['sardine', 'scad', 'fish', 'ikan'],
+  'od-udangsederhana': ['prawn', 'prawns', 'shrimp', 'seafood'],
+  'od-ayamstandard': ['chicken', 'poultry', 'meat'],
+  'od-telurgredb': ['egg', 'eggs', 'grade b'],
+  'od-telurgredb2': ['egg', 'eggs', 'grade a'],
+  'od-daginglembu': ['beef', 'meat'],
+  'od-kangkung': ['water spinach', 'morning glory', 'spinach', 'vege', 'vegetable', 'veggie'],
+  'od-sawi': ['mustard greens', 'choy sum', 'greens', 'vege', 'vegetable', 'veggie'],
+  'od-kobisbulat': ['cabbage', 'round cabbage', 'vege', 'vegetable'],
+  'od-tomato': ['tomatoes', 'vege', 'vegetable'],
+  'od-timun': ['cucumber', 'vege', 'vegetable'],
+  'od-chilipadi': ['chilli', 'chili', 'bird eye chili', 'spicy'],
+  'od-cilimerah': ['red chilli', 'red chili', 'chilli', 'chili'],
+  'od-bawangmerah': ['red onion', 'shallot', 'shallots', 'onion', 'onions'],
+  'od-bawangputih': ['garlic', 'onion'],
+  'od-halia': ['ginger'],
+  'od-kentang': ['potato', 'potatoes'],
+  'od-minyaksawit': ['cooking oil', 'palm oil', 'oil'],
+  'od-beras': ['rice', 'white rice', 'local rice'],
+  'od-gulapasir': ['sugar', 'white sugar'],
+  'od-tepunggandum': ['flour', 'wheat flour'],
+  'od-santan': ['coconut milk', 'coconut cream'],
+  'od-ikanbilis': ['anchovies', 'anchovy', 'dried fish'],
+  'od-lobakputih': ['radish', 'white radish', 'daikon', 'vege', 'vegetable'],
+  'od-daunketumbar': ['coriander', 'cilantro', 'herb'],
+};
+
+export function matchesItemQuery(
+  item: Pick<Item, 'item_code' | 'name_bm' | 'name_en'>,
+  rawQuery: string,
+): boolean {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+  if (item.name_bm.toLowerCase().includes(q) || item.name_en.toLowerCase().includes(q)) {
+    return true;
+  }
+  const aliases = ITEM_SEARCH_ALIASES[item.item_code];
+  return aliases ? aliases.some((a) => a.includes(q) || q.includes(a)) : false;
+}
+
+/** Normalize legacy ambiguous DB units like "5kg / 1kg" for cooking oil. */
+export function formatItemUnit(item: { item_code?: string; unit: string }): string {
+  if (item.item_code === 'od-minyaksawit' && item.unit.trim() === '5kg / 1kg') {
+    return '5kg';
+  }
+  return item.unit;
+}

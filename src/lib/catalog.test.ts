@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CATALOG, CATALOG_BY_ID, CATEGORIES, itemCodeById } from './catalog';
+import { CATALOG, CATALOG_BY_ID, CATEGORIES, itemCodeById, matchesItemQuery, formatItemUnit } from './catalog';
 import type { ItemCategory } from './types';
 
 const VALID_CATEGORIES: ItemCategory[] = ['ikan', 'sayur', 'ayam', 'kering'];
@@ -28,7 +28,7 @@ describe('staple catalog', () => {
     const byEn = (en: string) => CATALOG.find((i) => i.name_en === en);
     expect(byEn('Telur Gred B')?.unit).toBe('10 pcs');
     expect(byEn('Cili Padi')?.unit).toBe('100g');
-    expect(byEn('Minyak Masak Sawit')?.unit).toBe('5kg / 1kg');
+    expect(byEn('Minyak Masak Sawit')?.unit).toBe('5kg');
     expect(byEn('Beras Tempatan/Import')?.unit).toBe('5kg');
     expect(byEn('Santan Kotak')?.unit).toBe('200ml');
     expect(byEn('Ikan Bilis')?.unit).toBe('100g');
@@ -76,5 +76,21 @@ describe('staple catalog', () => {
       expect(id).toMatch(/^itm-/);
     }
     expect(Object.keys(itemCodeById).length).toBeGreaterThanOrEqual(25);
+  });
+
+  it('matchesItemQuery matches both Malay names and common English keywords', () => {
+    const chicken = CATALOG.find((i) => i.item_code === 'od-ayamstandard')!;
+    const oil = CATALOG.find((i) => i.item_code === 'od-minyaksawit')!;
+    const onion = CATALOG.find((i) => i.item_code === 'od-bawangmerah')!;
+    expect(matchesItemQuery(chicken, 'chicken')).toBe(true);
+    expect(matchesItemQuery(chicken, 'ayam')).toBe(true);
+    expect(matchesItemQuery(oil, 'cooking oil')).toBe(true);
+    expect(matchesItemQuery(onion, 'shallot')).toBe(true);
+    expect(matchesItemQuery(chicken, 'fish')).toBe(false);
+  });
+
+  it('formatItemUnit normalizes legacy ambiguous cooking oil unit to 5kg', () => {
+    expect(formatItemUnit({ item_code: 'od-minyaksawit', unit: '5kg / 1kg' })).toBe('5kg');
+    expect(formatItemUnit({ item_code: 'od-ayamstandard', unit: '1kg' })).toBe('1kg');
   });
 });

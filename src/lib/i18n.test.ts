@@ -27,4 +27,13 @@ describe('i18n dictionary', () => {
       }
     }
   });
+
+  it('uses natural Malay shopper terms (Bakul, Sorotan, Pasar basah)', () => {
+    expect(t('ms', 'basketTitle')).toContain('Bakul');
+    expect(t('ms', 'spotlightTitle')).toContain('Sorotan');
+    expect(t('ms', 'typeWetLabel')).toBe('Pasar basah');
+    expect(t('ms', 'marketsCount')).toBe('pasar');
+    expect(t('en', 'marketSingular')).toBe('market');
+    expect(t('en', 'marketsCount')).toBe('markets');
+  });
 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
-import { loadLang, saveLang } from '@/lib/basket-store';
+import { loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
 import type { Lang } from '@/lib/types';
 
 type Perm = 'granted' | 'denied' | 'prompt' | 'unknown';
@@ -48,6 +48,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setLang(loadLang());
+    return subscribeLang(setLang);
   }, []);
 
   // Read the current location permission, if the browser reports it.

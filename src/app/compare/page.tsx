@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '@/lib/i18n';
-import { loadBasket, saveBasket, loadLang, saveLang, type BasketEntry } from '@/lib/basket-store';
+import {
+  DEFAULT_BASKET_CODES,
+  loadBasket,
+  saveBasket,
+  loadLang,
+  saveLang,
+  subscribeLang,
+  type BasketEntry,
+} from '@/lib/basket-store';
+import { formatItemUnit } from '@/lib/catalog';
 import { useMeta } from '@/lib/use-meta';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from '../api/compare/route';
@@ -11,34 +20,26 @@ import { MarketCompare } from '@/components/MarketCompare';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { BottomNav } from '@/components/BottomNav';
 
-const DEFAULT_CODES = [
-  'od-ikankembung', 'od-ayamstandard', 'od-telurgredb', 'od-kangkung', 'od-sawi', 'od-beras',
-];
-
-type FetchState =
-  | { kind: 'empty' }
-  | { kind: 'loading' }
-  | { kind: 'error' }
-  | { kind: 'ok'; data: CompareResponse };
-
 /**
  * Basket + market comparison (design doc §03): on laptops the editable
  * basket sits left and comparison results right (lg:grid-cols-12 5/7);
- * on phones the sections stack.
+ * on phones the sections stack. Keeps previous results visible while
+ * refreshing so editing quantities never causes a layout flash.
  */
 export default function ComparePage() {
   const [lang, setLang] = useState<Lang>('ms');
   const [basket, setBasket] = useState<BasketEntry[]>([]);
-  const [state, setState] = useState<FetchState>({ kind: 'empty' });
+  const [data, setData] = useState<CompareResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
   const { meta, idByCode, items, error: metaError } = useMeta();
 
   useEffect(() => {
     setLang(loadLang());
+    return subscribeLang(setLang);
   }, []);
 
-  // Basket persists DB item ids. Storage holds DB uuids after the first
-  // visit; codes only bootstrap the very first visit, after meta resolves
-  // them to ids.
+  // Bootstrap default 6 staples on first visit once meta resolves item ids.
   const [basketLoaded, setBasketLoaded] = useState(false);
   useEffect(() => {
     if (!meta || basketLoaded) return;
@@ -47,29 +48,41 @@ export default function ComparePage() {
     if (stored.length > 0) {
       setBasket(stored);
     } else {
-      const defaults = DEFAULT_CODES.map((c) => idByCode[c])
+      const defaults = DEFAULT_BASKET_CODES.map((c) => idByCode[c])
         .filter(Boolean)
         .map((id) => ({ item_id: id as string, qty: 1 }));
-      if (defaults.length > 0) setBasket(defaults);
+      if (defaults.length > 0) {
+        setBasket(defaults);
+        saveBasket(defaults);
+      }
     }
   }, [meta, idByCode, items, basketLoaded]);
 
   useEffect(() => {
     if (!meta || basket.length === 0) {
-      setState({ kind: 'empty' });
+      setData(null);
+      setLoading(false);
+      setFetchError(false);
       return;
     }
     const controller = new AbortController();
     const itemsQ = basket.map((b) => `${b.item_id}:${b.qty}`).join(',');
-    setState({ kind: 'loading' });
+    setLoading(true);
+    setFetchError(false);
     fetch(`/api/compare?items=${encodeURIComponent(itemsQ)}`, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error('compare failed');
         return res.json() as Promise<CompareResponse>;
       })
-      .then((data) => setState({ kind: 'ok', data }))
+      .then((next) => {
+        setData(next);
+        setLoading(false);
+      })
       .catch((e) => {
-        if (e.name !== 'AbortError') setState({ kind: 'error' });
+        if (e.name !== 'AbortError') {
+          setFetchError(true);
+          setLoading(false);
+        }
       });
     return () => controller.abort();
   }, [basket, meta]);
@@ -82,17 +95,16 @@ export default function ComparePage() {
   const onLangToggle = useCallback((next: Lang) => {
     setLang(next);
     saveLang(next);
-    document.documentElement.lang = next;
   }, []);
 
   const shareText = (() => {
-    if (state.kind !== 'ok') return '';
-    const winner = state.data.markets[0];
+    if (!data) return '';
+    const winner = data.markets[0];
     if (!winner) return '';
-    const lines = state.data.items_meta.map((i) => {
+    const lines = data.items_meta.map((i) => {
       const row = winner.items.find((x) => x.item_id === i.id);
       const price = row?.price_rm != null ? `RM ${(row.price_rm * row.qty).toFixed(2)}` : '-';
-      return `- ${lang === 'ms' ? i.name_bm : i.name_en} (${i.unit}) ${price}`;
+      return `- ${lang === 'ms' ? i.name_bm : i.name_en} (${formatItemUnit(i)}) ${price}`;
     });
     return `PasarKira: ${winner.name} RM ${winner.basket_total_rm.toFixed(2)}\n${lines.join('\n')}`;
   })();
@@ -108,15 +120,15 @@ export default function ComparePage() {
       </header>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: editable basket (design doc §03, §06) */}
+        {/* Left: editable basket */}
         <section className="lg:col-span-5">
           <div aria-live="polite">
-            {(metaPending || state.kind === 'loading') && (
+            {metaPending && (
               <p className="mb-3 text-base font-medium text-muted" role="status">
                 {t(lang, 'loadingPrices')}
               </p>
             )}
-            {(metaError || state.kind === 'error') && (
+            {(metaError || fetchError) && (
               <div className="mb-3 rounded-card border border-line bg-card p-4" role="alert">
                 <p className="text-base font-bold">{t(lang, 'errorTitle')}</p>
                 <button
@@ -128,7 +140,7 @@ export default function ComparePage() {
                 </button>
               </div>
             )}
-            {meta && state.kind === 'empty' && !metaPending && basket.length === 0 && (
+            {meta && !metaPending && basket.length === 0 && (
               <p className="mb-3 text-base font-medium text-muted">{t(lang, 'emptyBasket')}</p>
             )}
           </div>
@@ -138,28 +150,39 @@ export default function ComparePage() {
           )}
         </section>
 
-        {/* Right: savings + ranked comparison (design doc §03, §06) */}
+        {/* Right: savings + ranked comparison (kept mounted while refreshing to avoid CLS) */}
         <section className="lg:col-span-7">
-          {state.kind === 'ok' && (
-            <MarketCompare lang={lang} data={state.data} itemsMeta={state.data.items_meta as never} />
+          {loading && !data && (
+            <div className="rounded-card border border-line bg-card p-6 shadow-sm" role="status">
+              <p className="text-base font-medium text-muted">{t(lang, 'loadingPrices')}</p>
+            </div>
           )}
 
-          {state.kind === 'ok' && (
-            <div className="mt-6 flex gap-3">
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-12 flex-1 items-center justify-center rounded-control bg-emerald text-base font-bold text-white hover:bg-emerald-hover"
-              >
-                {t(lang, 'shareWhatsapp')}
-              </a>
-              <a
-                href="/update"
-                className="flex h-12 flex-1 items-center justify-center rounded-control border border-terracotta bg-card text-base font-bold text-terracotta hover:bg-terracotta-tint"
-              >
-                {t(lang, 'updatePrice')}
-              </a>
+          {data && (
+            <div className={loading ? 'opacity-65 transition-opacity' : 'transition-opacity'}>
+              {loading && (
+                <p className="mb-2 text-sm font-semibold text-emerald" role="status">
+                  {t(lang, 'refreshingPrices')}
+                </p>
+              )}
+              <MarketCompare lang={lang} data={data} itemsMeta={data.items_meta as never} />
+
+              <div className="mt-6 flex gap-3">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-12 flex-1 items-center justify-center rounded-control bg-emerald px-3 text-center text-sm font-bold text-white hover:bg-emerald-hover sm:text-base"
+                >
+                  {t(lang, 'shareWhatsapp')}
+                </a>
+                <a
+                  href="/update"
+                  className="flex h-12 flex-1 items-center justify-center rounded-control border border-terracotta bg-card px-3 text-center text-sm font-bold text-terracotta hover:bg-terracotta-tint sm:text-base"
+                >
+                  {t(lang, 'updatePrice')}
+                </a>
+              </div>
             </div>
           )}
         </section>

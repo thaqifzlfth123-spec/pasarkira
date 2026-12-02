@@ -2,10 +2,20 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ShoppingBasket, MapPin, ChevronRight } from 'lucide-react';
+import { ShoppingBasket, MapPin, ChevronRight, Clock } from 'lucide-react';
 import { t, tf } from '@/lib/i18n';
-import { loadBasket, loadLang, type BasketEntry } from '@/lib/basket-store';
+import {
+  DEFAULT_BASKET_CODES,
+  loadBasket,
+  saveBasket,
+  loadLang,
+  saveLang,
+  subscribeLang,
+  type BasketEntry,
+} from '@/lib/basket-store';
+import { useMeta } from '@/lib/use-meta';
 import { BottomNav } from '@/components/BottomNav';
+import { LanguageToggle } from '@/components/LanguageToggle';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from './api/compare/route';
 import { haversineKm } from '@/lib/geo';
@@ -21,27 +31,39 @@ interface MarketRow {
   market_subtype?: string | null;
   lat: number | null;
   lng: number | null;
+  hours_json?: Record<string, string>;
+}
+
+function marketHoursLabel(m: MarketRow, lang: Lang): string {
+  const vals = Object.values(m.hours_json ?? {}).filter(Boolean);
+  if (vals.length > 0) return vals[0];
+  return m.market_type === 'mart' ? t(lang, 'typicalMartHours') : t(lang, 'typicalWetHours');
 }
 
 /**
- * Homepage dashboard (design doc §02): hero + two actions, three summary
- * metrics (basket, lowest total, potential savings) and nearby market
- * cards. Metrics come from the real compare API for the saved basket.
+ * Homepage dashboard (design doc §02): hero + two actions, compact summary
+ * metrics synced with the starter/saved basket, and nearby market cards with
+ * live basket totals, distance, and typical opening hours.
  */
 export default function Home() {
   const [lang, setLang] = useState<Lang>('ms');
   const [markets, setMarkets] = useState<MarketRow[]>([]);
+  const [marketsLoaded, setMarketsLoaded] = useState(false);
   const [basket, setBasket] = useState<BasketEntry[]>([]);
+  const [basketLoaded, setBasketLoaded] = useState(false);
   const [compare, setCompare] = useState<CompareResponse | null>(null);
   const [userPos, setUserPos] = useState(KL_CENTRE);
+  const { meta, idByCode, items } = useMeta();
 
   useEffect(() => {
     setLang(loadLang());
-    setBasket(loadBasket());
+    const unsub = subscribeLang(setLang);
     fetch('/api/markets')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('failed'))))
       .then((d: { markets: MarketRow[] }) => setMarkets(d.markets))
-      .catch(() => setMarkets([]));
+      .catch(() => setMarkets([]))
+      .finally(() => setMarketsLoaded(true));
+    return unsub;
   }, []);
 
   // Use the browser's location; fall back to KL centre if permission is denied.
@@ -53,17 +75,25 @@ export default function Home() {
     );
   }, []);
 
-  // Default basket on first visit: the six staples from the old app.
+  // Bootstrap the same 6-staple starter basket as /compare on first visit.
   useEffect(() => {
-    if (basket.length > 0 || markets.length === 0) return;
-    const defaults = [
-      'od-ikankembung', 'od-ayamstandard', 'od-telurgredb',
-      'od-kangkung', 'od-sawi', 'od-beras',
-    ];
-    void defaults; // basket bootstrapping needs item ids; handled on /compare
-  }, [basket.length, markets.length]);
+    if (!meta || basketLoaded) return;
+    setBasketLoaded(true);
+    const stored = loadBasket().filter((b) => items.some((i) => i.id === b.item_id));
+    if (stored.length > 0) {
+      setBasket(stored);
+      return;
+    }
+    const defaults = DEFAULT_BASKET_CODES.map((c) => idByCode[c])
+      .filter(Boolean)
+      .map((id) => ({ item_id: id as string, qty: 1 }));
+    if (defaults.length > 0) {
+      setBasket(defaults);
+      saveBasket(defaults);
+    }
+  }, [meta, idByCode, items, basketLoaded]);
 
-  // Dashboard metrics from the live compare API for the saved basket.
+  // Dashboard metrics from the live compare API for the saved/starter basket.
   useEffect(() => {
     if (basket.length === 0) return;
     const itemsQ = basket.map((b) => `${b.item_id}:${b.qty}`).join(',');
@@ -77,34 +107,41 @@ export default function Home() {
 
   const itemCount = basket.reduce((sum, b) => sum + b.qty, 0);
   const ranked = useMemo(
-    () => (compare ? [...compare.markets].sort((a, b) => a.basket_total_rm - b.basket_total_rm) : []),
+    () =>
+      compare
+        ? [...compare.markets]
+            .filter((m) => m.items.some((i) => i.price_rm != null))
+            .sort((a, b) => a.basket_total_rm - b.basket_total_rm)
+        : [],
     [compare],
   );
   const lowest = ranked[0];
   const highest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
   const savings = lowest && highest ? Math.max(0, highest.basket_total_rm - lowest.basket_total_rm) : null;
 
-  // Only markets with coordinates, within 30 km of the user, nearest first.
-  const nearby = useMemo(
-    () =>
-      markets
-        .filter((m) => m.lat != null && m.lng != null)
-        .map((m) => ({ ...m, km: haversineKm(userPos, { lat: m.lat!, lng: m.lng! }) }))
-        .filter((m) => m.km <= MAX_DISTANCE_KM)
-        .sort((a, b) => a.km - b.km),
-    [markets, userPos],
-  );
+  // Nearby markets within 30 km (nearest first), plus any active markets without coords.
+  const nearby = useMemo(() => {
+    const withCoords = markets
+      .filter((m) => m.lat != null && m.lng != null)
+      .map((m) => ({ ...m, km: haversineKm(userPos, { lat: m.lat!, lng: m.lng! }) as number | null }))
+      .filter((m) => (m.km ?? 0) <= MAX_DISTANCE_KM)
+      .sort((a, b) => (a.km ?? 999) - (b.km ?? 999));
+    const withoutCoords = markets
+      .filter((m) => m.lat == null || m.lng == null)
+      .map((m) => ({ ...m, km: null as number | null }));
+    return [...withCoords, ...withoutCoords];
+  }, [markets, userPos]);
 
   const metrics = [
     { title: t(lang, 'homeMetricBasket'), value: String(itemCount), sub: t(lang, 'homeMetricReady') },
     {
       title: t(lang, 'homeMetricLowest'),
-      value: lowest ? `RM ${lowest.basket_total_rm.toFixed(2)}` : '—',
+      value: lowest ? `RM ${lowest.basket_total_rm.toFixed(2)}` : '-',
       sub: lowest?.name ?? '',
     },
     {
       title: t(lang, 'homeMetricSavings'),
-      value: savings != null ? `RM ${savings.toFixed(2)}` : '—',
+      value: savings != null ? `RM ${savings.toFixed(2)}` : '-',
       sub: highest
         ? tf(lang, 'homeMetricSavingsSub', { market: highest.name })
         : t(lang, 'homeMetricReady'),
@@ -112,13 +149,20 @@ export default function Home() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Phone header: logo only (language is now in Settings) */}
+    <div className="flex flex-col gap-5 sm:gap-6">
+      {/* Phone header with 1-tap BM | EN toggle */}
       <header className="flex items-center justify-between gap-2 lg:hidden">
         <h1 className="text-xl font-extrabold text-emerald">{t(lang, 'appTitle')}</h1>
+        <LanguageToggle
+          lang={lang}
+          onToggle={(next) => {
+            setLang(next);
+            saveLang(next);
+          }}
+        />
       </header>
 
-      {/* Hero (design doc §02) */}
+      {/* Hero */}
       <section className="text-center lg:pt-8 lg:pb-4">
         <p className="text-sm font-semibold uppercase tracking-widest text-muted">
           {t(lang, 'homeLocation')}
@@ -126,11 +170,11 @@ export default function Home() {
         <h2 className="mt-2 text-3xl font-extrabold text-emerald sm:text-4xl lg:text-5xl">
           {t(lang, 'homeHeadline')}
         </h2>
-        <p className="mt-3 text-base font-medium text-muted lg:text-lg">
+        <p className="mt-2.5 text-base font-medium text-muted lg:text-lg">
           <span className="lg:hidden">{t(lang, 'homeSubMobile')}</span>
           <span className="hidden lg:inline">{t(lang, 'homeSub')}</span>
         </p>
-        <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             href="/compare"
             className="flex h-12 w-full items-center justify-center gap-2 rounded-control bg-emerald px-6 text-base font-bold text-white shadow-sm hover:bg-emerald-hover sm:w-auto"
@@ -148,8 +192,38 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Three summary metrics (laptop); savings banner (phone) */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {/* Mobile: compact savings + basket card so nearby markets stay above/near fold */}
+      {savings != null && lowest && (
+        <section className="sm:hidden">
+          <Link
+            href="/compare"
+            className="block rounded-card bg-emerald p-4 text-white shadow-sm transition active:scale-[0.99]"
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide opacity-90">
+                {t(lang, 'savingsToday')}
+              </p>
+              <span className="rm-nums text-xs font-bold opacity-90">
+                {itemCount} {t(lang, 'itemsCount')}
+              </span>
+            </div>
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <p className="rm-nums text-3xl font-extrabold">RM {savings.toFixed(2)}</p>
+              <p className="rm-nums text-sm font-bold opacity-95">
+                {lowest.name} · RM {lowest.basket_total_rm.toFixed(2)}
+              </p>
+            </div>
+            {highest && (
+              <p className="mt-1 text-xs font-medium opacity-90">
+                {lowest.name} {t(lang, 'compareVs')} {highest.name}
+              </p>
+            )}
+          </Link>
+        </section>
+      )}
+
+      {/* Tablet/Desktop: three summary metrics */}
+      <section className="hidden grid-cols-3 gap-4 sm:grid">
         {metrics.map((m) => (
           <div key={m.title} className="rounded-card border border-line bg-card p-5 shadow-sm">
             <p className="text-sm font-semibold text-muted">{m.title}</p>
@@ -159,23 +233,9 @@ export default function Home() {
         ))}
       </section>
 
-      {savings != null && (
-        <section className="lg:hidden">
-          <div className="rounded-card bg-emerald p-5 text-white shadow-sm">
-            <p className="text-sm font-semibold uppercase tracking-wide opacity-90">
-              {t(lang, 'savingsToday')}
-            </p>
-            <p className="rm-nums mt-1 text-3xl font-extrabold">RM {savings.toFixed(2)}</p>
-            <p className="mt-1 text-sm font-medium opacity-90">
-              {lowest?.name} {t(lang, 'compareVs')} {highest?.name}
-            </p>
-          </div>
-        </section>
-      )}
-
-      {/* Nearby market cards with live basket totals */}
+      {/* Nearby market cards with live basket totals, distance & typical opening hours */}
       <section>
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <h3 className="text-xl font-bold lg:text-2xl">
             <span className="lg:hidden">{t(lang, 'homeNearbyMobile')}</span>
             <span className="hidden lg:inline">{t(lang, 'homeNearby')}</span>
@@ -188,12 +248,16 @@ export default function Home() {
             <ChevronRight size={14} aria-hidden="true" />
           </Link>
         </div>
-        {nearby.length === 0 ? (
+        {!marketsLoaded ? (
           <p role="status" className="py-4 text-base font-medium text-muted">
-            {t(lang, 'mapLoading')}
+            {t(lang, 'loadingMarkets')}
+          </p>
+        ) : nearby.length === 0 ? (
+          <p role="status" className="py-4 text-base font-medium text-muted">
+            {t(lang, 'noPricesYet')}
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
             {nearby.map((m) => {
               const row = compare?.markets.find((c) => c.id === m.id);
               const isLowest = row != null && lowest != null && row.id === lowest.id;
@@ -201,27 +265,42 @@ export default function Home() {
                 <Link
                   key={m.id}
                   href={`/market/${m.id}`}
-                  className="rounded-card border border-line bg-card p-4 shadow-sm transition hover:border-emerald/40"
+                  className="rounded-card border border-line bg-card p-4 shadow-sm transition hover:border-emerald/40 active:scale-[0.99]"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-[11px] font-bold tracking-wide text-muted">
-                        {t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet')}
-                      </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold tracking-wide text-muted">
+                          {t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet')}
+                        </span>
+                        {m.km != null && (
+                          <span className="rm-nums text-[11px] font-bold text-muted">
+                            {m.km.toFixed(1)} {t(lang, 'distanceKm')}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-lg font-bold">{m.name}</p>
-                      <p className="text-sm font-medium text-muted">
-                        {row
-                          ? isLowest
-                            ? t(lang, 'compareLowest')
-                            : t(lang, 'homeBasketTotal')
-                          : t(lang, 'noPricesYet')}
+                      <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted">
+                        <Clock size={12} aria-hidden="true" className="shrink-0" />
+                        <span className="truncate">{marketHoursLabel(m, lang)}</span>
                       </p>
                     </div>
-                    {row && (
-                      <p className={`rm-nums text-lg font-bold ${isLowest ? 'text-emerald' : 'text-ink'}`}>
-                        RM {row.basket_total_rm.toFixed(2)}
-                      </p>
-                    )}
+                    <div className="shrink-0 text-right">
+                      {row ? (
+                        <>
+                          <p className={`rm-nums text-lg font-extrabold ${isLowest ? 'text-emerald' : 'text-ink'}`}>
+                            RM {row.basket_total_rm.toFixed(2)}
+                          </p>
+                          <p className={`text-xs font-semibold ${isLowest ? 'text-emerald' : 'text-muted'}`}>
+                            {isLowest ? t(lang, 'compareCheapest') : t(lang, 'homeBasketTotal')}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-xs font-medium text-muted">
+                          {compare ? t(lang, 'noPricesYet') : t(lang, 'loadingPrices')}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <span className="mt-2 inline-flex items-center gap-0.5 text-sm font-semibold text-emerald">
                     {t(lang, 'homeDetails')}
