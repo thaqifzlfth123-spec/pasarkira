@@ -13,6 +13,7 @@ interface Props {
   basket: BasketEntry[];
   allItems: Item[];
   onChange: (basket: BasketEntry[]) => void;
+  onFillStarter?: () => void;
 }
 
 const POPULAR_EXTRA_CODES = [
@@ -42,11 +43,12 @@ const POPULAR_EXTRA_CODES = [
  * - Bilingual EN/BM + category keyword search ("sayur", "ikan", "ayam", "kering").
  * - Expandable category browser so all catalog items are reachable in 1 tap.
  */
-export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
+export function BasketPicker({ lang, basket, allItems, onChange, onFillStarter }: Props) {
   const [query, setQuery] = useState('');
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [catTab, setCatTab] = useState<'all' | ItemCategory>('all');
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const drawerOpen = showQuickAdd || basket.length === 0;
   const byId = Object.fromEntries(allItems.map((i) => [i.id, i]));
   const inBasket = new Set(basket.map((b) => b.item_id));
   const trimmed = query.trim();
@@ -99,7 +101,18 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
       </p>
 
       {basket.length === 0 && (
-        <p className="py-4 text-base font-medium text-muted">{t(lang, 'emptyBasket')}</p>
+        <div className="mt-3 flex flex-col gap-2.5 rounded-control border border-dashed border-emerald/35 bg-savings/35 p-3.5">
+          <p className="text-sm font-semibold text-ink">{t(lang, 'emptyBasket')}</p>
+          {onFillStarter && (
+            <button
+              type="button"
+              onClick={onFillStarter}
+              className="self-start rounded-control border border-emerald/30 bg-card px-3 py-1.5 text-xs font-bold text-emerald transition hover:bg-savings active:scale-95"
+            >
+              {t(lang, 'fillStarterBasket')}
+            </button>
+          )}
+        </div>
       )}
 
       <ul className="mt-4 flex flex-col divide-y divide-line/60">
@@ -203,22 +216,24 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
         )}
       </div>
 
-      {/* 1-tap category browser for all remaining catalog items */}
-      <button
-        type="button"
-        aria-expanded={showQuickAdd}
-        onClick={() => {
-          setShowQuickAdd((v) => !v);
-          if (!showQuickAdd) inputRef.current?.focus();
-        }}
-        className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-control bg-savings text-base font-bold text-emerald transition active:scale-[0.99]"
-      >
-        <Plus size={18} aria-hidden="true" />
-        {t(lang, 'addItem')}
-        {showQuickAdd ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
-      </button>
+      {/* 1-tap category browser (auto-open when basket is empty so user picks items right away) */}
+      {basket.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={drawerOpen}
+          onClick={() => {
+            setShowQuickAdd((v) => !v);
+            if (!showQuickAdd) inputRef.current?.focus();
+          }}
+          className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-control bg-savings text-base font-bold text-emerald transition active:scale-[0.99]"
+        >
+          <Plus size={18} aria-hidden="true" />
+          {t(lang, 'addItem')}
+          {drawerOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+        </button>
+      )}
 
-      {showQuickAdd && availableItems.length > 0 && (
+      {drawerOpen && availableItems.length > 0 && (
         <div className="mt-3 rounded-control border border-line/70 bg-paper/70 p-3">
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">
             {t(lang, 'quickAddTitle')} ({availableItems.length})

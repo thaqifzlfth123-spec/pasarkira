@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { Search, Plus, Crosshair, ChevronDown, ChevronUp, X, Clock } from 'lucide-react';
 import { t } from '@/lib/i18n';
-import { DEFAULT_BASKET_CODES, loadBasket, loadLang, subscribeLang } from '@/lib/basket-store';
+import { loadBasket, loadLang, subscribeLang } from '@/lib/basket-store';
 import { haversineKm, type GeoPoint } from '@/lib/geo';
 import { filterMarkets, type SearchableMarket } from '@/lib/market-search';
 import { formatSchedule, getSchedule, openStatus } from '@/lib/hours';
@@ -18,13 +18,21 @@ import { MarketImage } from '@/components/MarketImage';
 import { WazeLink } from '@/components/WazeLink';
 import { OpenBadge } from '@/components/OpenBadge';
 import { FavouriteButton } from '@/components/FavouriteButton';
+import { LoadingCard, Spinner } from '@/components/LoadingState';
 import type { CompareResponse } from '@/app/api/compare/route';
 import type { Lang } from '@/lib/types';
 
-// Leaflet needs window; load the map only in the browser.
+// Leaflet needs window; load the map only in the browser with a clean spinner fallback.
 const MarketsMap = dynamic(
   () => import('@/components/MarketsMap').then((m) => m.MarketsMap),
-  { ssr: false, loading: () => <div className="w-full h-full bg-paper" /> },
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-paper">
+        <Spinner size={32} />
+      </div>
+    ),
+  },
 );
 
 type MarketPin = SearchableMarket & {
@@ -54,7 +62,7 @@ function MapScreen() {
   const [sheetOpen, setSheetOpen] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const { pos: userPos } = useUserPosition();
-  const { meta, idByCode, items } = useMeta();
+  const { meta, items } = useMeta();
 
   useEffect(() => {
     const f = searchParams.get('filter');
@@ -76,26 +84,20 @@ function MapScreen() {
     return unsub;
   }, []);
 
-  // Load basket comparison totals so every market shows RM total and cheapest status.
+  // Load basket comparison totals only when the shopper has chosen basket items.
   useEffect(() => {
     if (!meta) return;
     const stored = loadBasket().filter((b) => items.some((i) => i.id === b.item_id));
-    const effectiveBasket =
-      stored.length > 0
-        ? stored
-        : DEFAULT_BASKET_CODES.map((c) => idByCode[c])
-            .filter(Boolean)
-            .map((id) => ({ item_id: id as string, qty: 1 }));
-    if (effectiveBasket.length === 0) return;
+    if (stored.length === 0) return;
 
-    const itemsQ = effectiveBasket.map((b) => `${b.item_id}:${b.qty}`).join(',');
+    const itemsQ = stored.map((b) => `${b.item_id}:${b.qty}`).join(',');
     const controller = new AbortController();
     fetch(`/api/compare?items=${encodeURIComponent(itemsQ)}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('compare failed'))))
       .then((d: CompareResponse) => setCompare(d))
       .catch(() => {});
     return () => controller.abort();
-  }, [meta, idByCode, items]);
+  }, [meta, items]);
 
   function nearMe() {
     setLocating(true);
@@ -258,9 +260,9 @@ function MapScreen() {
               </button>
             </div>
           ) : markets.length === 0 ? (
-            <p role="status" className="absolute top-32 inset-x-3 z-20 rounded-control bg-card/90 px-3 py-2 text-base font-medium text-muted shadow-sm">
-              {t(lang, 'mapLoading')}
-            </p>
+            <div className="flex h-full items-center justify-center px-6">
+              <LoadingCard lang={lang} label={t(lang, 'mapLoading')} className="w-full max-w-[260px]" />
+            </div>
           ) : (
             <MarketsMap
               center={center}
@@ -488,9 +490,7 @@ function MapScreen() {
           )}
 
           {!error && markets.length === 0 && (
-            <p role="status" className="text-base font-medium text-muted">
-              {t(lang, 'loadingMarkets')}
-            </p>
+            <LoadingCard lang={lang} label={t(lang, 'loadingMarkets')} />
           )}
 
           {!error && markets.length > 0 && results.length === 0 && (
@@ -577,8 +577,8 @@ function MapScreen() {
             {markets.length > 0 && !error ? (
               <MarketsMap center={center} markets={results} lang={lang} onSelectMarket={setSelected} />
             ) : (
-              <div className="flex h-full items-center justify-center text-base font-medium text-muted">
-                {t(lang, 'mapLoading')}
+              <div className="flex h-full items-center justify-center bg-paper p-6">
+                <LoadingCard lang={lang} label={t(lang, 'mapLoading')} className="w-full max-w-[260px]" />
               </div>
             )}
           </div>
@@ -590,7 +590,13 @@ function MapScreen() {
 
 export default function MapPage() {
   return (
-    <Suspense fallback={<p className="p-4 text-base font-medium text-muted">Loading...</p>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <Spinner size={32} />
+        </div>
+      }
+    >
       <MapScreen />
     </Suspense>
   );

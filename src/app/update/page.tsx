@@ -15,6 +15,7 @@ import { AppShell } from '@/components/AppShell';
 import { MarketItemPicker } from '@/components/MarketItemPicker';
 import { SourceBadge } from '@/components/StatusBadge';
 import { VerdictBanner, type ReportOutcome } from '@/components/VerdictBanner';
+import { LoadingCard, Spinner } from '@/components/LoadingState';
 
 const STEP = 0.5;
 
@@ -263,9 +264,7 @@ function UpdateScreen() {
           <p className="mt-1 text-sm font-medium text-muted">{t(lang, 'updateSub')}</p>
 
           {metaPending ? (
-            <p role="status" className="py-4 text-base font-medium text-muted">
-              {t(lang, 'loadingPrices')}
-            </p>
+            <LoadingCard lang={lang} label={t(lang, 'loadingPrices')} className="mt-4" />
           ) : (
             <div className="mt-4 flex flex-col gap-5 rounded-card border border-line bg-card p-4 shadow-sm sm:p-5">
               <MarketItemPicker
@@ -492,7 +491,13 @@ function UpdateScreen() {
 
 export default function UpdatePage() {
   return (
-    <Suspense fallback={<p className="p-4 text-base font-medium text-muted">Loading...</p>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[55vh] items-center justify-center">
+          <Spinner size={32} />
+        </div>
+      }
+    >
       <UpdateScreen />
     </Suspense>
   );

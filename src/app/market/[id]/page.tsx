@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { MapPin, Clock } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { t, tf } from '@/lib/i18n';
-import { DEFAULT_BASKET_CODES, loadBasket, loadLang, subscribeLang, type BasketEntry } from '@/lib/basket-store';
+import { loadBasket, loadLang, subscribeLang, type BasketEntry } from '@/lib/basket-store';
 import { CATEGORIES, formatItemUnit } from '@/lib/catalog';
 import { haversineKm } from '@/lib/geo';
 import { formatSchedule, getSchedule } from '@/lib/hours';
@@ -17,6 +17,7 @@ import { WazeLink } from '@/components/WazeLink';
 import { OpenBadge } from '@/components/OpenBadge';
 import { FavouriteButton } from '@/components/FavouriteButton';
 import { SourceBadge, SpikeBadge } from '@/components/StatusBadge';
+import { LoadingCard } from '@/components/LoadingState';
 import type { MarketDetailResponse } from '@/app/api/market/[id]/route';
 import type { ItemCategory, Lang } from '@/lib/types';
 
@@ -74,16 +75,7 @@ export default function MarketDetailPage() {
       .then((data) => {
         setDetail(data);
         const stored = loadBasket().filter((b) => data.items.some((i) => i.id === b.item_id));
-        if (stored.length > 0) {
-          setBasket(stored);
-        } else {
-          const defaults = DEFAULT_BASKET_CODES.map((code) =>
-            data.items.find((i) => i.item_code === code)?.id,
-          )
-            .filter((id): id is string => Boolean(id))
-            .map((id) => ({ item_id: id, qty: 1 }));
-          setBasket(defaults);
-        }
+        setBasket(stored);
       })
       .catch((e) => {
         if (e?.name !== 'AbortError') setError(true);
@@ -135,9 +127,7 @@ export default function MarketDetailPage() {
         </div>
       )}
       {!market && !error && (
-        <p role="status" className="py-4 text-[16px] font-medium text-muted">
-          {t(lang, 'loadingMarkets')}
-        </p>
+        <LoadingCard lang={lang} label={t(lang, 'loadingMarkets')} />
       )}
       {market && (
         <>

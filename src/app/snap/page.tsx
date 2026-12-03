@@ -15,6 +15,7 @@ import { MarketItemPicker } from '@/components/MarketItemPicker';
 import { RmStepper } from '@/components/RmStepper';
 import { SourceBadge } from '@/components/StatusBadge';
 import { VerdictBanner, type ReportOutcome } from '@/components/VerdictBanner';
+import { LoadingCard, Spinner } from '@/components/LoadingState';
 
 async function compressToDataUrl(file: File, maxEdge = 1280): Promise<string> {
   const bitmap = await createImageBitmap(file);
@@ -296,9 +297,7 @@ function SnapScreen() {
 
       {/* Mount picker only once options have loaded so native selects always paint selected text */}
       {!metaLoaded ? (
-        <p role="status" className="rounded-card border border-line bg-card p-4 text-sm font-medium text-muted">
-          {t(lang, 'loadingMarkets')}
-        </p>
+        <LoadingCard lang={lang} label={t(lang, 'loadingMarkets')} />
       ) : markets.length > 0 && items.length > 0 ? (
         <MarketItemPicker
           lang={lang}
@@ -398,7 +397,13 @@ function SnapScreen() {
 
 export default function SnapPage() {
   return (
-    <Suspense fallback={<p className="p-4 text-[16px] font-medium text-muted">Loading...</p>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[55vh] items-center justify-center">
+          <Spinner size={32} />
+        </div>
+      }
+    >
       <SnapScreen />
     </Suspense>
   );

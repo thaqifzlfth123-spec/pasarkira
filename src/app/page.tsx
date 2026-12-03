@@ -5,9 +5,7 @@ import Link from 'next/link';
 import { ShoppingBasket, MapPin, ChevronRight, Clock, Moon, Heart } from 'lucide-react';
 import { t, tf } from '@/lib/i18n';
 import {
-  DEFAULT_BASKET_CODES,
   loadBasket,
-  saveBasket,
   loadLang,
   subscribeLang,
   type BasketEntry,
@@ -21,6 +19,7 @@ import { MarketImage } from '@/components/MarketImage';
 import { WazeLink } from '@/components/WazeLink';
 import { OpenBadge } from '@/components/OpenBadge';
 import { FavouriteButton } from '@/components/FavouriteButton';
+import { MarketCardsSkeleton } from '@/components/LoadingState';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from './api/compare/route';
 import { haversineKm } from '@/lib/geo';
@@ -62,7 +61,7 @@ export default function Home() {
   const [favourites, setFavourites] = useState<string[]>([]);
   const [todayDay, setTodayDay] = useState<number | null>(null);
   const { pos: userPos, label: areaLabel, outOfArea } = useUserPosition();
-  const { meta, idByCode, items } = useMeta();
+  const { meta, items } = useMeta();
 
   useEffect(() => {
     setLang(loadLang());
@@ -81,23 +80,15 @@ export default function Home() {
     };
   }, []);
 
-  // Bootstrap the same 6-staple starter basket as /compare on first visit.
+  // Load the shopper's saved basket if they have picked items; never auto-seed items.
   useEffect(() => {
     if (!meta || basketLoaded) return;
     setBasketLoaded(true);
     const stored = loadBasket().filter((b) => items.some((i) => i.id === b.item_id));
     if (stored.length > 0) {
       setBasket(stored);
-      return;
     }
-    const defaults = DEFAULT_BASKET_CODES.map((c) => idByCode[c])
-      .filter(Boolean)
-      .map((id) => ({ item_id: id as string, qty: 1 }));
-    if (defaults.length > 0) {
-      setBasket(defaults);
-      saveBasket(defaults);
-    }
-  }, [meta, idByCode, items, basketLoaded]);
+  }, [meta, items, basketLoaded]);
 
   // Dashboard metrics from the live compare API for the saved/starter basket.
   useEffect(() => {
@@ -336,9 +327,7 @@ export default function Home() {
           </Link>
         </div>
         {!marketsLoaded ? (
-          <p role="status" className="py-4 text-base font-medium text-muted">
-            {t(lang, 'loadingMarkets')}
-          </p>
+          <MarketCardsSkeleton count={3} />
         ) : nearby.length === 0 ? (
           <p role="status" className="py-4 text-base font-medium text-muted">
             {t(lang, 'noNearbyMarkets')}
@@ -387,22 +376,24 @@ export default function Home() {
                           <span className="truncate">{formatSchedule(getSchedule(m), lang)}</span>
                         </p>
                       </div>
-                      <div className="shrink-0 text-right">
-                        {row ? (
-                          <>
-                            <p className={`rm-nums whitespace-nowrap text-lg font-extrabold ${isLowest ? 'text-emerald' : 'text-ink'}`}>
-                              RM {row.basket_total_rm.toFixed(2)}
+                      {basket.length > 0 && (
+                        <div className="shrink-0 text-right">
+                          {row ? (
+                            <>
+                              <p className={`rm-nums whitespace-nowrap text-lg font-extrabold ${isLowest ? 'text-emerald' : 'text-ink'}`}>
+                                RM {row.basket_total_rm.toFixed(2)}
+                              </p>
+                              <p className={`text-xs font-semibold ${isLowest ? 'text-emerald' : 'text-muted'}`}>
+                                {isLowest ? t(lang, 'compareCheapest') : t(lang, 'homeBasketTotal')}
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-xs font-medium text-muted">
+                              {compare ? t(lang, 'noPricesYet') : t(lang, 'loadingPrices')}
                             </p>
-                            <p className={`text-xs font-semibold ${isLowest ? 'text-emerald' : 'text-muted'}`}>
-                              {isLowest ? t(lang, 'compareCheapest') : t(lang, 'homeBasketTotal')}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="text-xs font-medium text-muted">
-                            {compare ? t(lang, 'noPricesYet') : t(lang, 'loadingPrices')}
-                          </p>
-                        )}
-                      </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </Link>
                   <div className="mt-3 flex items-center justify-between gap-2 pt-1">
