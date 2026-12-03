@@ -6,11 +6,14 @@ import { Camera } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { t } from '@/lib/i18n';
 import { loadLang, subscribeLang } from '@/lib/basket-store';
-import { findMatchingCatalogItem } from '@/lib/catalog';
-import type { ItemCategory, Lang } from '@/lib/types';
+import { findMatchingCatalogItem, formatItemUnit } from '@/lib/catalog';
+import { clientHash } from '@/lib/client-hash';
+import { recordContribution } from '@/lib/contributions';
+import type { EffectiveBadge, ItemCategory, Lang } from '@/lib/types';
 import type { CompareResponse } from '@/app/api/compare/route';
 import { MarketItemPicker } from '@/components/MarketItemPicker';
 import { RmStepper } from '@/components/RmStepper';
+import { SourceBadge } from '@/components/StatusBadge';
 import { VerdictBanner, type ReportOutcome } from '@/components/VerdictBanner';
 
 async function compressToDataUrl(file: File, maxEdge = 1280): Promise<string> {
@@ -42,16 +45,26 @@ interface SnapItemMeta {
   category?: ItemCategory;
 }
 
+function hoursSince(iso: string): number {
+  return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60)));
+}
+
 function SnapScreen() {
   const params = useSearchParams();
   const [lang, setLang] = useState<Lang>('ms');
   const [markets, setMarkets] = useState<Array<{ id: string; name: string; market_type: 'pasar_basah' | 'mart' }>>([]);
   const [items, setItems] = useState<SnapItemMeta[]>([]);
+  const [metaLoaded, setMetaLoaded] = useState(false);
   const [marketId, setMarketId] = useState('');
   const [itemCode, setItemCode] = useState('');
   const [rm, setRm] = useState<number>(10);
   const [priceText, setPriceText] = useState<string>('10.00');
-  const [refPrice, setRefPrice] = useState<number | null>(null);
+  const [refInfo, setRefInfo] = useState<{
+    price: number;
+    badge: EffectiveBadge;
+    reportedAt?: string;
+    sourceMonth?: string;
+  } | null>(null);
   const [scanning, setScanning] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedTag | null>(null);
@@ -72,8 +85,12 @@ function SnapScreen() {
         const fromUrl = params.get('market');
         setMarketId(fromUrl && d.markets.some((m) => m.id === fromUrl) ? fromUrl : d.markets[0]?.id ?? '');
         setItemCode(d.items[0]?.item_code ?? '');
+        setMetaLoaded(true);
       })
-      .catch(() => setScanFailed(true));
+      .catch(() => {
+        setScanFailed(true);
+        setMetaLoaded(true);
+      });
     return unsub;
   }, [params]);
 
@@ -86,15 +103,22 @@ function SnapScreen() {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('compare failed'))))
       .then((d: CompareResponse) => {
         const market = d.markets.find((m) => m.id === marketId);
-        const current = market?.items[0]?.price_rm ?? null;
-        setRefPrice(current);
-        if (skipNextRefPrefill.current) {
-          skipNextRefPrefill.current = false;
-          return;
-        }
-        if (current != null) {
-          setRm(current);
-          setPriceText(current.toFixed(2));
+        const row = market?.items[0];
+        if (row && row.price_rm != null) {
+          setRefInfo({
+            price: row.price_rm,
+            badge: row.badge,
+            reportedAt: row.reported_at,
+            sourceMonth: row.source_month,
+          });
+          if (skipNextRefPrefill.current) {
+            skipNextRefPrefill.current = false;
+            return;
+          }
+          setRm(row.price_rm);
+          setPriceText(row.price_rm.toFixed(2));
+        } else {
+          setRefInfo(null);
         }
       })
       .catch(() => {});
@@ -119,7 +143,6 @@ function SnapScreen() {
         if (!res.ok) throw new Error('scan failed');
         const body = (await res.json()) as { parsed: ParsedTag | null; fallback: boolean };
         if (body.parsed) {
-          // AI proposes, the user confirms: prefill price and auto-match item, never auto-save.
           setParsed(body.parsed);
           const detectedPrice = Math.round(body.parsed.price_rm * 100) / 100;
           setRm(detectedPrice);
@@ -157,6 +180,7 @@ function SnapScreen() {
   const submit = useCallback(
     async (source: 'ai_snap' | 'tap') => {
       const item = items.find((i) => i.item_code === itemCode);
+      const market = markets.find((m) => m.id === marketId);
       const parsedNum = Number(priceText);
       const finalPrice = Number.isFinite(parsedNum) && parsedNum > 0 ? parsedNum : rm;
       if (!item || !marketId || !(finalPrice > 0)) return;
@@ -164,26 +188,39 @@ function SnapScreen() {
       setSubmitError(false);
       setOutcome(null);
       try {
+        const rounded = Math.round(finalPrice * 100) / 100;
         const res = await fetch('/api/report', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             market_id: marketId,
             item_id: item.id,
-            price_rm: Math.round(finalPrice * 100) / 100,
+            price_rm: rounded,
             source_type: source,
+            user_hash: clientHash(),
           }),
         });
         if (!res.ok) throw new Error('report failed');
-        setOutcome((await res.json()) as ReportOutcome);
+        const data = (await res.json()) as ReportOutcome;
+        setOutcome(data);
         setScanFailed(false);
+        recordContribution({
+          kind: 'price',
+          marketId,
+          marketName: market?.name ?? 'Pasar',
+          itemId: item.id,
+          itemName: lang === 'ms' ? item.name_bm : item.name_en,
+          unit: item.unit,
+          priceRm: data.price_rm,
+          status: data.status,
+        });
       } catch {
         setSubmitError(true);
       } finally {
         setSubmitting(false);
       }
     },
-    [items, itemCode, marketId, priceText, rm],
+    [items, markets, itemCode, marketId, priceText, rm, lang],
   );
 
   const marketItems = items.map((i) => ({
@@ -195,6 +232,7 @@ function SnapScreen() {
     category: (i.category ?? 'ikan') as ItemCategory,
   }));
 
+  const activeItem = items.find((i) => i.item_code === itemCode);
   const validPrice = Number.isFinite(Number(priceText)) && Number(priceText) > 0;
 
   return (
@@ -256,40 +294,56 @@ function SnapScreen() {
         </section>
       )}
 
-      <MarketItemPicker
-        lang={lang}
-        markets={markets.map((m) => ({
-          id: m.id,
-          premise_code: '',
-          name: m.name,
-          market_type: m.market_type,
-          district: '',
-          address: '',
-          lat: null,
-          lng: null,
-          hours_json: {},
-          status: 'active' as const,
-          market_subtype: null,
-          confirm_count: 0,
-        }))}
-        items={marketItems}
-        marketId={marketId}
-        itemId={itemCode}
-        onMarketChange={setMarketId}
-        onItemChange={setItemCode}
-      />
+      {/* Mount picker only once options have loaded so native selects always paint selected text */}
+      {!metaLoaded ? (
+        <p role="status" className="rounded-card border border-line bg-card p-4 text-sm font-medium text-muted">
+          {t(lang, 'loadingMarkets')}
+        </p>
+      ) : markets.length > 0 && items.length > 0 ? (
+        <MarketItemPicker
+          lang={lang}
+          markets={markets.map((m) => ({
+            id: m.id,
+            premise_code: '',
+            name: m.name,
+            market_type: m.market_type,
+            district: '',
+            address: '',
+            lat: null,
+            lng: null,
+            hours_json: {},
+            status: 'active' as const,
+            market_subtype: null,
+            confirm_count: 0,
+          }))}
+          items={marketItems}
+          marketId={marketId}
+          itemId={itemCode}
+          onMarketChange={setMarketId}
+          onItemChange={setItemCode}
+        />
+      ) : null}
 
       {/* Always-available manual & confirm price controls so fallback never dead-ends */}
       {items.length > 0 && (
         <section className="flex flex-col gap-3 rounded-card border border-line bg-card p-4 shadow-sm">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor="snap-price-input" className="text-[15px] font-bold">
               {t(lang, 'updateTodayPrice')}
+              {activeItem ? ` (${formatItemUnit(activeItem, lang)})` : ''}
             </label>
-            {refPrice != null && (
-              <span className="rm-nums text-xs font-semibold text-muted">
-                {t(lang, 'updateReference')}: RM {refPrice.toFixed(2)}
-              </span>
+            {refInfo && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rm-nums text-xs font-semibold text-muted">
+                  {t(lang, 'updateReference')}: RM {refInfo.price.toFixed(2)}
+                </span>
+                <SourceBadge
+                  lang={lang}
+                  badge={refInfo.badge}
+                  hoursAgo={refInfo.reportedAt ? hoursSince(refInfo.reportedAt) : undefined}
+                  sourceMonth={refInfo.sourceMonth}
+                />
+              </div>
             )}
           </div>
 
@@ -305,6 +359,18 @@ function SnapScreen() {
           />
 
           <RmStepper lang={lang} initialRm={rm} step={0.5} onChange={onStepperChange} />
+
+          {activeItem?.unit === '1kg' && (
+            <button
+              type="button"
+              onClick={() => onStepperChange(Math.round(rm * 2 * 100) / 100)}
+              className="min-h-[40px] rounded-control border border-line bg-paper px-3 text-xs font-bold text-muted hover:border-emerald/40 hover:text-emerald"
+            >
+              {lang === 'ms'
+                ? 'Papan tanda bagi 500g? Gandakan ×2 ke 1kg'
+                : 'Sign is per 500g? Double ×2 to 1kg'}
+            </button>
+          )}
 
           <button
             type="button"

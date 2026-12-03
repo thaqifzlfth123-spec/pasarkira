@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveEffectivePrice, spikeShield, basketTotal, spotlightDelta, guardReport } from './pricing';
+import { resolveEffectivePrice, spikeShield, basketTotal, spotlightDelta, guardReport, formatSourceMonth } from './pricing';
 import type { BaselinePrice, PriceReport } from './types';
 
 const NOW = new Date('2026-12-05T10:00:00Z');
@@ -99,6 +99,16 @@ describe('resolveEffectivePrice', () => {
       now: NOW,
     });
     expect(out.badge).toBe('baseline');
+    expect(out.source_month).toBe('2026-11');
+  });
+});
+
+describe('formatSourceMonth', () => {
+  it('formats YYYY-MM bilingually', () => {
+    expect(formatSourceMonth('2026-11', 'ms')).toBe('Nov 2026');
+    expect(formatSourceMonth('2026-12', 'ms')).toBe('Dis 2026');
+    expect(formatSourceMonth('2026-12', 'en')).toBe('Dec 2026');
+    expect(formatSourceMonth(undefined, 'ms')).toBeNull();
   });
 });
 

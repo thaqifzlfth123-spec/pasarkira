@@ -1,18 +1,24 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { Search, Plus, Crosshair, ChevronDown, ChevronUp, X, Clock } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { DEFAULT_BASKET_CODES, loadBasket, loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
 import { haversineKm, type GeoPoint } from '@/lib/geo';
 import { filterMarkets, type SearchableMarket } from '@/lib/market-search';
+import { formatSchedule, getSchedule, openStatus } from '@/lib/hours';
+import { isInServiceArea } from '@/lib/region';
+import { useUserPosition } from '@/lib/use-user-position';
 import { useMeta } from '@/lib/use-meta';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { BottomNav } from '@/components/BottomNav';
 import { MarketImage } from '@/components/MarketImage';
 import { WazeLink } from '@/components/WazeLink';
+import { OpenBadge } from '@/components/OpenBadge';
+import { FavouriteButton } from '@/components/FavouriteButton';
 import type { CompareResponse } from '@/app/api/compare/route';
 import type { Lang } from '@/lib/types';
 
@@ -23,38 +29,40 @@ const MarketsMap = dynamic(
 );
 
 type MarketPin = SearchableMarket & {
-  hours_json?: Record<string, string>;
+  hours_json?: Record<string, unknown>;
   distance_km?: number;
   basket_total_rm?: number;
 };
 
-const DEFAULT_CENTER: GeoPoint = { lat: 3.139, lng: 101.6869 };
+type MapFilter = 'all' | 'pasar_basah' | 'pasar_malam' | 'mart';
 
-function hoursSummary(market: MarketPin, lang: Lang): string {
-  const entries = Object.values(market.hours_json ?? {}).filter(Boolean);
-  if (entries.length > 0) return entries[0];
-  return market.market_type === 'mart' ? t(lang, 'typicalMartHours') : t(lang, 'typicalWetHours');
+function marketTypeTag(m: MarketPin, lang: Lang): string {
+  if (m.market_subtype === 'pasar_malam') return t(lang, 'typePasarMalam');
+  return t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet');
 }
 
-/**
- * Market discovery (design doc §04):
- * - Laptop: split view with searchable market list, filters, and add-market left;
- *   large map with pins right.
- * - Phone: full-screen map above BottomNav, search/filters on top, collapsible
- *   bottom sheet with distance, typical opening hours, and basket totals.
- */
-export default function MapPage() {
+function MapScreen() {
+  const searchParams = useSearchParams();
   const [lang, setLang] = useState<Lang>('ms');
   const [markets, setMarkets] = useState<MarketPin[]>([]);
   const [compare, setCompare] = useState<CompareResponse | null>(null);
   const [error, setError] = useState(false);
   const [me, setMe] = useState<GeoPoint | null>(null);
   const [locating, setLocating] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'pasar' | 'mart'>('all');
+  const [filter, setFilter] = useState<MapFilter>('all');
+  const [openOnly, setOpenOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [sheetOpen, setSheetOpen] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
+  const { pos: userPos } = useUserPosition();
   const { meta, idByCode, items } = useMeta();
+
+  useEffect(() => {
+    const f = searchParams.get('filter');
+    if (f === 'pasar_basah' || f === 'pasar_malam' || f === 'mart') {
+      setFilter(f);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     setLang(loadLang());
@@ -98,7 +106,8 @@ export default function MapPage() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (isInServiceArea(pt)) setMe(pt);
         setLocating(false);
       },
       () => setLocating(false),
@@ -123,21 +132,30 @@ export default function MapPage() {
     return priced[0]?.id ?? null;
   }, [compare]);
 
-  const refPoint = me ?? DEFAULT_CENTER;
+  const refPoint = me ?? userPos;
 
   const results = useMemo(() => {
     const searched = filterMarkets(markets, query);
     return searched
       .filter((m) => {
-        if (filter === 'all') return true;
-        const group = m.market_subtype ?? m.market_type;
-        if (filter === 'pasar') return group === 'pasar_basah' || group === 'pasar_malam';
-        return (
-          group === 'mart' ||
-          group === 'hypermarket' ||
-          group === 'mini_mart' ||
-          group === 'supermarket'
-        );
+        if (filter === 'pasar_malam') return m.market_subtype === 'pasar_malam';
+        if (filter === 'pasar_basah') {
+          return m.market_type === 'pasar_basah' && m.market_subtype !== 'pasar_malam';
+        }
+        if (filter === 'mart') {
+          const group = m.market_subtype ?? m.market_type;
+          return (
+            group === 'mart' ||
+            group === 'hypermarket' ||
+            group === 'mini_mart' ||
+            group === 'supermarket'
+          );
+        }
+        return true;
+      })
+      .filter((m) => {
+        if (!openOnly) return true;
+        return openStatus(getSchedule(m)).open;
       })
       .map((m) => ({
         ...m,
@@ -153,9 +171,9 @@ export default function MapPage() {
         if (b.distance_km != null) return 1;
         return a.name.localeCompare(b.name);
       });
-  }, [markets, filter, query, refPoint, basketTotalById]);
+  }, [markets, filter, openOnly, query, refPoint, basketTotalById]);
 
-  const center: GeoPoint = me ?? DEFAULT_CENTER;
+  const center: GeoPoint = me ?? userPos;
   const searchPlaceholder = t(lang, 'mapSearchMobile');
   const selectedMarket = selected ? results.find((m) => m.id === selected) ?? null : null;
   const countUnit = results.length === 1 ? t(lang, 'marketSingular') : t(lang, 'marketsCount');
@@ -163,7 +181,8 @@ export default function MapPage() {
   const filterChips = (
     [
       ['all', 'allLabel'],
-      ['pasar', 'filterPasarBasah'],
+      ['pasar_basah', 'filterPasarBasah'],
+      ['pasar_malam', 'filterPasarMalam'],
       ['mart', 'filterMart'],
     ] as const
   ).map(([value, key]) => ({ value, key }));
@@ -176,7 +195,7 @@ export default function MapPage() {
           type="button"
           aria-pressed={filter === value}
           onClick={() => setFilter(value)}
-          className={`h-10 whitespace-nowrap rounded-control px-4 text-sm font-bold shadow-sm transition active:scale-95 ${
+          className={`h-10 whitespace-nowrap rounded-control px-3.5 text-sm font-bold shadow-sm transition active:scale-95 ${
             filter === value
               ? 'bg-emerald text-white'
               : 'border border-line bg-card text-ink'
@@ -185,6 +204,18 @@ export default function MapPage() {
           {t(lang, key)}
         </button>
       ))}
+      <button
+        type="button"
+        aria-pressed={openOnly}
+        onClick={() => setOpenOnly((v) => !v)}
+        className={`h-10 whitespace-nowrap rounded-control px-3.5 text-sm font-bold shadow-sm transition active:scale-95 ${
+          openOnly
+            ? 'bg-terracotta text-white'
+            : 'border border-line bg-card text-ink'
+        }`}
+      >
+        {t(lang, 'openNowFilter')}
+      </button>
     </div>
   );
 
@@ -291,46 +322,60 @@ export default function MapPage() {
                   {selectedMarket ? (
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
                           <MarketImage market={selectedMarket} variant="thumb" className="h-14 w-14" />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="text-[11px] font-bold tracking-wide text-muted">
-                                {t(lang, selectedMarket.market_type === 'mart' ? 'typeMart' : 'typeWet')}
+                                {marketTypeTag(selectedMarket, lang)}
                               </span>
                               {selectedMarket.id === lowestMarketId && (
                                 <span className="rounded-badge bg-savings px-2 py-0.5 text-[11px] font-bold text-emerald">
                                   {t(lang, 'compareCheapest')}
                                 </span>
                               )}
+                              {selectedMarket.status === 'pending' && (
+                                <span className="rounded-badge border border-high px-1.5 py-0.5 text-[11px] font-bold text-high">
+                                  {t(lang, 'newMarketLabel')}
+                                </span>
+                              )}
                             </div>
-                            <h2 className="text-xl font-bold">{selectedMarket.name}</h2>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm font-medium text-muted">
+                            <h2 className="mt-0.5 text-lg font-bold leading-snug">{selectedMarket.name}</h2>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <OpenBadge market={selectedMarket} lang={lang} />
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-medium text-muted">
                               {selectedMarket.distance_km != null && (
-                                <span className="rm-nums">
+                                <span className="rm-nums whitespace-nowrap">
                                   {selectedMarket.distance_km.toFixed(1)} {t(lang, 'distanceKm')}
                                 </span>
                               )}
                               <span className="inline-flex items-center gap-1">
-                                <Clock size={13} aria-hidden="true" />
-                                {hoursSummary(selectedMarket, lang)}
+                                <Clock size={12} aria-hidden="true" className="shrink-0" />
+                                {formatSchedule(getSchedule(selectedMarket), lang)}
                               </span>
                             </div>
                             {selectedMarket.basket_total_rm != null && (
-                              <p className="rm-nums mt-1 text-base font-extrabold text-emerald">
-                                {t(lang, 'homeBasketTotal')}: RM {selectedMarket.basket_total_rm.toFixed(2)}
+                              <p className="rm-nums mt-1.5 text-sm font-extrabold text-emerald">
+                                {t(lang, 'homeBasketTotal')}:{' '}
+                                <span className="whitespace-nowrap">
+                                  RM {selectedMarket.basket_total_rm.toFixed(2)}
+                                </span>
                               </p>
                             )}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          aria-label={t(lang, 'closeLabel')}
-                          onClick={() => setSelected(null)}
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-savings"
-                        >
-                          <X size={18} aria-hidden="true" />
-                        </button>
+                        <div className="flex shrink-0 flex-col items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={t(lang, 'closeLabel')}
+                            onClick={() => setSelected(null)}
+                            className="flex h-9 w-9 items-center justify-center rounded-control text-muted hover:bg-savings"
+                          >
+                            <X size={18} aria-hidden="true" />
+                          </button>
+                          <FavouriteButton marketId={selectedMarket.id} lang={lang} />
+                        </div>
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         <Link
@@ -350,47 +395,63 @@ export default function MapPage() {
                           {results.length} {countUnit}
                         </span>
                       </div>
-                      <ul className="mt-2 flex max-h-[30vh] flex-col gap-1.5 overflow-y-auto pb-1">
+                      <ul className="mt-2 flex max-h-[34vh] flex-col gap-2 overflow-y-auto pb-1">
                         {results.length === 0 && (
-                          <li className="py-4 text-base font-medium text-muted">
-                            {t(lang, 'noPricesYet')}
+                          <li className="py-4 text-sm font-medium text-muted">
+                            {t(lang, 'noMatchingMarkets')}
                           </li>
                         )}
-                        {results.slice(0, 12).map((m) => (
-                          <li key={m.id} className="flex items-center gap-2 rounded-control border border-line px-2.5 py-2">
-                            <button
-                              type="button"
-                              onClick={() => setSelected(m.id)}
-                              className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 text-left"
-                            >
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                <MarketImage market={m} variant="thumb" className="h-10 w-10" />
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="truncate text-base font-semibold">{m.name}</span>
-                                    {m.id === lowestMarketId && (
-                                      <span className="shrink-0 rounded-badge bg-savings px-1.5 py-0.5 text-[11px] font-bold text-emerald">
-                                        {t(lang, 'mapLowest')}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <p className="mt-0.5 flex items-center gap-2 text-xs font-medium text-muted">
+                        {results.slice(0, 20).map((m) => (
+                          <li
+                            key={m.id}
+                            className="flex flex-col gap-2 rounded-control border border-line bg-card/90 p-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setSelected(m.id)}
+                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                              >
+                                <MarketImage market={m} variant="thumb" className="h-11 w-11" />
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-bold leading-snug text-ink">{m.name}</p>
+                                  <p className="mt-0.5 text-xs font-medium text-muted">
                                     {m.distance_km != null && (
-                                      <span className="rm-nums">
-                                        {m.distance_km.toFixed(1)} {t(lang, 'distanceKm')}
+                                      <span className="rm-nums whitespace-nowrap">
+                                        {m.distance_km.toFixed(1)} {t(lang, 'distanceKm')} ·{' '}
                                       </span>
                                     )}
-                                    <span className="truncate">{hoursSummary(m, lang)}</span>
+                                    <span>{formatSchedule(getSchedule(m), lang)}</span>
                                   </p>
                                 </div>
+                              </button>
+                              <div className="flex shrink-0 flex-col items-end gap-1">
+                                {m.basket_total_rm != null && (
+                                  <span className="rm-nums whitespace-nowrap text-sm font-extrabold text-emerald">
+                                    RM {m.basket_total_rm.toFixed(2)}
+                                  </span>
+                                )}
+                                {m.id === lowestMarketId && (
+                                  <span className="rounded-badge bg-savings px-1.5 py-0.5 text-[10px] font-bold text-emerald">
+                                    {t(lang, 'mapLowest')}
+                                  </span>
+                                )}
                               </div>
-                              {m.basket_total_rm != null && (
-                                <span className="rm-nums shrink-0 text-sm font-extrabold text-emerald">
-                                  RM {m.basket_total_rm.toFixed(2)}
-                                </span>
-                              )}
-                            </button>
-                            <WazeLink market={m} lang={lang} variant="compact" className="shrink-0" />
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <OpenBadge market={m} lang={lang} compact />
+                                {m.status === 'pending' && (
+                                  <span className="rounded-badge border border-high px-1.5 py-0.5 text-[10px] font-bold text-high">
+                                    {t(lang, 'newMarketLabel')}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <WazeLink market={m} lang={lang} variant="compact" />
+                                <FavouriteButton marketId={m.id} lang={lang} />
+                              </div>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -442,6 +503,12 @@ export default function MapPage() {
             </p>
           )}
 
+          {!error && markets.length > 0 && results.length === 0 && (
+            <p role="status" className="rounded-card border border-line bg-card p-4 text-sm font-medium text-muted">
+              {t(lang, 'noMatchingMarkets')}
+            </p>
+          )}
+
           <ul id="market-list" className="flex flex-col gap-3">
             {results.map((m) => (
               <li
@@ -454,39 +521,43 @@ export default function MapPage() {
                   <div className="flex min-w-0 items-start gap-3">
                     <MarketImage market={m} variant="thumb" className="h-14 w-14" />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[11px] font-bold tracking-wide text-muted">
-                          {t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet')}
+                          {marketTypeTag(m, lang)}
                         </span>
                         {m.id === lowestMarketId && (
                           <span className="rounded-badge bg-savings px-2 py-0.5 text-[11px] font-bold text-emerald">
                             {t(lang, 'compareCheapest')}
                           </span>
                         )}
+                        {m.status === 'pending' && (
+                          <span className="rounded-badge border border-high px-2 py-0.5 text-[11px] font-bold text-high">
+                            {t(lang, 'newMarketLabel')}
+                          </span>
+                        )}
                       </div>
-                      <h3 className="text-lg font-bold">{m.name}</h3>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted">
-                        <Clock size={12} aria-hidden="true" />
-                        {hoursSummary(m, lang)}
+                      <h3 className="mt-0.5 text-lg font-bold leading-snug">{m.name}</h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <OpenBadge market={m} lang={lang} compact />
+                      </div>
+                      <p className="mt-1 flex items-center gap-1 text-xs font-medium text-muted">
+                        <Clock size={12} aria-hidden="true" className="shrink-0" />
+                        <span>{formatSchedule(getSchedule(m), lang)}</span>
                       </p>
-                      {m.status === 'pending' && (
-                        <span className="rounded-badge border border-high px-2 text-xs font-bold text-high">
-                          {t(lang, 'newMarketLabel')}
-                        </span>
-                      )}
                     </div>
                   </div>
-                  <div className="shrink-0 text-right">
+                  <div className="flex shrink-0 flex-col items-end gap-1">
                     {m.basket_total_rm != null && (
-                      <p className="rm-nums text-base font-extrabold text-emerald">
+                      <p className="rm-nums whitespace-nowrap text-base font-extrabold text-emerald">
                         RM {m.basket_total_rm.toFixed(2)}
                       </p>
                     )}
                     {m.distance_km != null && (
-                      <span className="rm-nums text-xs font-bold text-muted">
+                      <span className="rm-nums whitespace-nowrap text-xs font-bold text-muted">
                         {m.distance_km.toFixed(1)} {t(lang, 'distanceKm')}
                       </span>
                     )}
+                    <FavouriteButton marketId={m.id} lang={lang} />
                   </div>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
@@ -512,7 +583,7 @@ export default function MapPage() {
         </section>
 
         <section className="col-span-7">
-          <div className="h-full min-h-[560px] overflow-hidden rounded-card border border-line shadow-sm" role="application" aria-label={t(lang, 'mapTitle')}>
+          <div className="sticky top-20 h-[calc(100vh-7rem)] min-h-[560px] overflow-hidden rounded-card border border-line shadow-sm" role="application" aria-label={t(lang, 'mapTitle')}>
             {markets.length > 0 && !error ? (
               <MarketsMap center={center} markets={results} lang={lang} onSelectMarket={setSelected} />
             ) : (
@@ -524,5 +595,13 @@ export default function MapPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+export default function MapPage() {
+  return (
+    <Suspense fallback={<p className="p-4 text-base font-medium text-muted">Loading...</p>}>
+      <MapScreen />
+    </Suspense>
   );
 }

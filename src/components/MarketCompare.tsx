@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { ChevronDown, ChevronUp, BadgeCheck } from 'lucide-react';
 import type { CompareMarket, CompareResponse } from '@/app/api/compare/route';
 import type { Item, Lang } from '@/lib/types';
@@ -8,6 +9,8 @@ import { t, tf } from '@/lib/i18n';
 import { ItemRow } from './ItemRow';
 import { MarketImage } from './MarketImage';
 import { WazeLink } from './WazeLink';
+import { OpenBadge } from './OpenBadge';
+import { FavouriteButton } from './FavouriteButton';
 
 interface Props {
   lang: Lang;
@@ -22,8 +25,8 @@ function hoursSince(iso: string): number {
 
 /**
  * Market comparison (design doc §03): savings banner and ranked totals
- * before detailed prices; item breakdown is collapsible; coverage and
- * missing prices are clearly indicated.
+ * before detailed prices; item breakdown is collapsible; every item shows
+ * dated freshness, localized unit, and 1-tap update link.
  */
 export function MarketCompare({ lang, data, itemsMeta, hideSavingsBanner = false }: Props) {
   const [openItem, setOpenItem] = useState<string | null>(null);
@@ -70,23 +73,34 @@ export function MarketCompare({ lang, data, itemsMeta, hideSavingsBanner = false
                 isBest ? 'border-[1.5px] border-emerald' : 'border-line'
               }`}
             >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <Link href={`/market/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                   <MarketImage market={m} variant="thumb" className="h-12 w-12" />
-                  <h3 className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold">
-                    <span className="truncate">{m.name}</span>
-                    {isBest && (
-                      <BadgeCheck
-                        size={18}
-                        className="shrink-0 text-emerald"
-                        aria-label={t(lang, 'compareCheapest')}
-                      />
-                    )}
-                  </h3>
+                  <div className="min-w-0">
+                    <h3 className="flex min-w-0 items-center gap-1.5 text-base font-extrabold leading-snug sm:text-lg">
+                      <span className="truncate">{m.name}</span>
+                      {isBest && (
+                        <BadgeCheck
+                          size={18}
+                          className="shrink-0 text-emerald"
+                          aria-label={t(lang, 'compareCheapest')}
+                        />
+                      )}
+                    </h3>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <OpenBadge market={m} lang={lang} compact />
+                      {m.district && (
+                        <span className="text-[11px] font-semibold text-muted">{m.district}</span>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+                <div className="flex shrink-0 items-center gap-2">
+                  <p className={`optical-num whitespace-nowrap text-lg font-extrabold sm:text-xl ${isBest ? 'text-emerald' : 'text-ink'}`}>
+                    RM {m.basket_total_rm.toFixed(2)}
+                  </p>
+                  <FavouriteButton marketId={m.id} lang={lang} />
                 </div>
-                <p className={`optical-num shrink-0 text-xl font-extrabold ${isBest ? 'text-emerald' : 'text-ink'}`}>
-                  RM {m.basket_total_rm.toFixed(2)}
-                </p>
               </div>
               <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#E8EFE9]">
                 <div
@@ -101,7 +115,15 @@ export function MarketCompare({ lang, data, itemsMeta, hideSavingsBanner = false
                     ? t(lang, 'compareLowest')
                     : tf(lang, 'compareMore', { amount: `RM ${(m.basket_total_rm - ranked[0].basket_total_rm).toFixed(2)}` })}
                 </p>
-                <WazeLink market={m} lang={lang} variant="compact" />
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/market/${m.id}`}
+                    className="text-xs font-bold text-emerald hover:underline"
+                  >
+                    {t(lang, 'marketDetails')}
+                  </Link>
+                  <WazeLink market={m} lang={lang} variant="compact" />
+                </div>
               </div>
               {m.estimated_count > 0 && (
                 <p className="mt-1 text-xs font-medium text-muted">
@@ -129,9 +151,11 @@ export function MarketCompare({ lang, data, itemsMeta, hideSavingsBanner = false
           <div className="mt-3 flex flex-col gap-3">
             {ranked.map((m: CompareMarket) => (
               <div key={m.id}>
-                <h4 className="mb-1.5 flex items-center gap-1.5 text-base font-bold">
-                  {m.name}
-                  <span className="rm-nums text-sm font-bold text-emerald">
+                <h4 className="mb-1.5 flex items-center justify-between gap-1.5 text-base font-bold">
+                  <Link href={`/market/${m.id}`} className="hover:text-emerald hover:underline">
+                    {m.name}
+                  </Link>
+                  <span className="rm-nums whitespace-nowrap text-sm font-bold text-emerald">
                     RM {m.basket_total_rm.toFixed(2)}
                   </span>
                 </h4>
@@ -153,10 +177,12 @@ export function MarketCompare({ lang, data, itemsMeta, hideSavingsBanner = false
                           price={i.price_rm}
                           badge={i.badge}
                           hoursAgo={i.reported_at ? hoursSince(i.reported_at) : undefined}
+                          sourceMonth={i.source_month}
                           tier={i.tier}
                           pct={i.pct}
                           expanded={open}
                           onToggle={() => setOpenItem(open ? null : `${m.id}:${i.item_id}`)}
+                          updateHref={`/update?market=${m.id}&item=${i.item_id}`}
                         />
                       </li>
                     );

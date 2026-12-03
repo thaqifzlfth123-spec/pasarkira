@@ -100,13 +100,35 @@ export interface NewPriceReport {
   price_rm: number;
   source_type: 'still_same' | 'tap' | 'ai_snap';
   status?: ReportStatus;
+  user_hash?: string | null;
 }
 
 export async function insertPriceReport(row: NewPriceReport): Promise<PriceReport> {
+  const payload: Record<string, unknown> = {
+    market_id: row.market_id,
+    item_id: row.item_id,
+    price_rm: row.price_rm,
+    source_type: row.source_type,
+    status: row.status ?? 'live',
+  };
+  if (row.user_hash) {
+    payload.user_hash = row.user_hash;
+  }
   const data = (await runQuery(
-    getClient().from('price_reports').insert({ ...row, status: row.status ?? 'live' }).select('*').single(),
+    getClient().from('price_reports').insert(payload).select('*').single(),
   )) as PriceReport;
   return data;
+}
+
+export async function getReportsByUserHash(userHash: string, limit = 25): Promise<PriceReport[]> {
+  return (await runQuery(
+    getClient()
+      .from('price_reports')
+      .select('*')
+      .eq('user_hash', userHash)
+      .order('reported_at', { ascending: false })
+      .limit(limit),
+  )) as PriceReport[];
 }
 
 export async function insertPriceFlag(
@@ -169,7 +191,7 @@ export interface NewMarketRow {
   address?: string;
   lat?: number | null;
   lng?: number | null;
-  hours_json?: Record<string, string>;
+  hours_json?: Record<string, unknown>;
   status?: 'pending' | 'active' | 'hidden';
   created_by?: string;
 }

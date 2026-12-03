@@ -2,9 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { Search, Plus, Minus, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
-import type { Item, Lang } from '@/lib/types';
+import type { Item, ItemCategory, Lang } from '@/lib/types';
 import { t } from '@/lib/i18n';
-import { formatItemUnit, matchesItemQuery } from '@/lib/catalog';
+import { CATEGORIES, formatItemUnit, matchesItemQuery } from '@/lib/catalog';
 import type { BasketEntry } from '@/lib/basket-store';
 import { ItemIcon } from './ItemIcon';
 
@@ -17,12 +17,18 @@ interface Props {
 
 const POPULAR_EXTRA_CODES = [
   'od-minyaksawit',
+  'od-minyak1kg',
+  'od-telur30b',
   'od-bawangmerah',
   'od-bawangputih',
   'od-chilipadi',
   'od-gulapasir',
   'od-telurgredb2',
   'od-ikansiakap',
+  'od-sotong',
+  'od-tauhu',
+  'od-tempe',
+  'od-kelapaparut',
   'od-tomato',
   'od-halia',
   'od-kentang',
@@ -32,13 +38,14 @@ const POPULAR_EXTRA_CODES = [
 
 /**
  * Editable basket (design doc §03):
- * - Mobile-first rows: full item name + unit never truncated on 390px screens,
- *   stepper controls stay >= 44x44px tap targets.
- * - Bilingual EN/BM keyword search + 1-tap Quick Add staple chips.
+ * - Mobile-first rows with localized pasar units & >= 44x44px tap targets.
+ * - Bilingual EN/BM + category keyword search ("sayur", "ikan", "ayam", "kering").
+ * - Expandable category browser so all catalog items are reachable in 1 tap.
  */
 export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
   const [query, setQuery] = useState('');
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [catTab, setCatTab] = useState<'all' | ItemCategory>('all');
   const inputRef = useRef<HTMLInputElement | null>(null);
   const byId = Object.fromEntries(allItems.map((i) => [i.id, i]));
   const inBasket = new Set(basket.map((b) => b.item_id));
@@ -53,12 +60,16 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
       : false;
 
   const availableItems = allItems.filter((i) => !inBasket.has(i.id));
-  const quickPickItems = [
+  const orderedAvailable = [
     ...POPULAR_EXTRA_CODES.map((code) => availableItems.find((i) => i.item_code === code)).filter(
       (i): i is Item => Boolean(i),
     ),
     ...availableItems.filter((i) => !POPULAR_EXTRA_CODES.includes(i.item_code)),
-  ].slice(0, 12);
+  ];
+  const quickPickItems =
+    catTab === 'all'
+      ? orderedAvailable
+      : orderedAvailable.filter((i) => i.category === catTab);
 
   function setQty(itemId: string, qty: number) {
     if (qty <= 0) {
@@ -75,7 +86,10 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
     }
   }
 
-  const searchLabel = lang === 'ms' ? 'Cari barang (ayam, minyak)' : 'Search (chicken, oil, egg)';
+  const searchLabel =
+    lang === 'ms'
+      ? 'Cari barang atau kategori (sayur, ikan, ayam, telur)'
+      : 'Search item or category (veg, fish, chicken, egg)';
 
   return (
     <section aria-label={t(lang, 'basketTitle')} className="rounded-card border border-line bg-card p-4 shadow-sm sm:p-5">
@@ -93,7 +107,7 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
           const item = byId[entry.item_id];
           if (!item) return null;
           const name = lang === 'ms' ? item.name_bm : item.name_en;
-          const unit = formatItemUnit(item);
+          const unit = formatItemUnit(item, lang);
           return (
             <li
               key={entry.item_id}
@@ -140,42 +154,44 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
         })}
       </ul>
 
-      {/* Searchable add-item (EN + BM keywords) */}
-      <div className="relative mt-4">
-        <Search
-          size={18}
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-        />
-        <input
-          ref={inputRef}
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={searchLabel}
-          aria-label={searchLabel}
-          className="h-12 w-full rounded-control border border-line bg-paper pl-10 pr-4 text-base outline-none placeholder:text-muted focus:border-emerald"
-        />
-        {trimmed && results.length > 0 && (
-          <ul
-            className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-control border border-line bg-card shadow-lg"
-            role="listbox"
-            aria-label={t(lang, 'addItem')}
-          >
-            {results.map((i) => (
-              <li key={i.id}>
-                <button
-                  type="button"
-                  onClick={() => addItem(i.id)}
-                  className="flex min-h-[44px] w-full items-center justify-between px-4 py-2.5 text-left text-sm font-semibold hover:bg-savings"
-                >
-                  <span>{lang === 'ms' ? i.name_bm : i.name_en}</span>
-                  <span className="font-medium text-muted">({formatItemUnit(i)})</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      {/* Searchable add-item: icon wrapped tightly around input so it never drifts in A+ mode */}
+      <div className="mt-4">
+        <div className="relative">
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+          />
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={searchLabel}
+            aria-label={searchLabel}
+            className="h-12 w-full rounded-control border border-line bg-paper pl-10 pr-4 text-base outline-none placeholder:text-muted focus:border-emerald"
+          />
+          {trimmed && results.length > 0 && (
+            <ul
+              className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-auto rounded-control border border-line bg-card shadow-lg"
+              role="listbox"
+              aria-label={t(lang, 'addItem')}
+            >
+              {results.map((i) => (
+                <li key={i.id}>
+                  <button
+                    type="button"
+                    onClick={() => addItem(i.id)}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-semibold hover:bg-savings"
+                  >
+                    <span>{lang === 'ms' ? i.name_bm : i.name_en}</span>
+                    <span className="shrink-0 font-medium text-muted">({formatItemUnit(i, lang)})</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         {trimmed && results.length === 0 && (
           <p className="mt-1.5 text-sm font-medium text-muted" role="status">
             {alreadyInBasketMatch
@@ -187,7 +203,7 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
         )}
       </div>
 
-      {/* 1-tap quick-add drawer for one-handed morning shopping */}
+      {/* 1-tap category browser for all remaining catalog items */}
       <button
         type="button"
         aria-expanded={showQuickAdd}
@@ -202,12 +218,37 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
         {showQuickAdd ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
       </button>
 
-      {showQuickAdd && quickPickItems.length > 0 && (
+      {showQuickAdd && availableItems.length > 0 && (
         <div className="mt-3 rounded-control border border-line/70 bg-paper/70 p-3">
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">
-            {t(lang, 'quickAddTitle')}
+            {t(lang, 'quickAddTitle')} ({availableItems.length})
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="mb-2.5 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label={t(lang, 'quickAddTitle')}>
+            <button
+              type="button"
+              aria-pressed={catTab === 'all'}
+              onClick={() => setCatTab('all')}
+              className={`h-8 whitespace-nowrap rounded-control px-3 text-xs font-bold transition ${
+                catTab === 'all' ? 'bg-emerald text-white' : 'border border-line bg-card text-ink'
+              }`}
+            >
+              {t(lang, 'allLabel')}
+            </button>
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={catTab === c.id}
+                onClick={() => setCatTab(c.id)}
+                className={`h-8 whitespace-nowrap rounded-control px-3 text-xs font-bold transition ${
+                  catTab === c.id ? 'bg-emerald text-white' : 'border border-line bg-card text-ink'
+                }`}
+              >
+                {lang === 'ms' ? c.label_bm : c.label_en}
+              </button>
+            ))}
+          </div>
+          <div className="flex max-h-64 flex-wrap gap-2 overflow-y-auto pr-0.5">
             {quickPickItems.map((i) => (
               <button
                 key={i.id}
@@ -215,9 +256,9 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
                 onClick={() => addItem(i.id)}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-control border border-line bg-card px-3 py-1.5 text-sm font-semibold text-ink transition hover:border-emerald/50 hover:bg-savings active:scale-95"
               >
-                <Plus size={14} aria-hidden="true" className="text-emerald" />
+                <Plus size={14} aria-hidden="true" className="shrink-0 text-emerald" />
                 <span>{lang === 'ms' ? i.name_bm : i.name_en}</span>
-                <span className="text-xs font-medium text-muted">({formatItemUnit(i)})</span>
+                <span className="text-xs font-medium text-muted">({formatItemUnit(i, lang)})</span>
               </button>
             ))}
           </div>

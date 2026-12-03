@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getMarkets, insertMarket } from '@/lib/db';
 import { isNearDuplicate, haversineKm } from '@/lib/geo';
+import { isInServiceArea } from '@/lib/region';
 import type { MarketSubtype } from '@/lib/types';
 
 const MARKET_TYPES = new Set(['pasar_basah', 'mart']);
@@ -11,7 +12,7 @@ export async function GET(): Promise<NextResponse> {
     const markets = await getMarkets();
     return NextResponse.json({
       markets: markets
-        .filter((m) => m.status === 'active')
+        .filter((m) => m.status !== 'hidden')
         .map((m) => ({
           id: m.id,
           premise_code: m.premise_code,
@@ -68,9 +69,12 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) {
     return NextResponse.json({ error: 'lat and lng are required' }, { status: 400 });
   }
-  // Malaysia bounds (rough): keeps trolls from pinning London.
-  if (latNum < 0.7 || latNum > 7.5 || lngNum < 99.5 || lngNum > 120) {
-    return NextResponse.json({ error: 'coordinates outside Malaysia' }, { status: 400 });
+  // KL & Selangor service-area bounds for the current launch phase.
+  if (!isInServiceArea({ lat: latNum, lng: lngNum })) {
+    return NextResponse.json(
+      { error: 'PasarKira currently covers Kuala Lumpur and Selangor only' },
+      { status: 400 },
+    );
   }
   if (
     body.hours_json !== undefined &&
@@ -80,7 +84,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const existing = (await getMarkets()).filter((m) => m.lat != null && m.lng != null);
+    const existing = (await getMarkets()).filter((m) => m.status !== 'hidden' && m.lat != null && m.lng != null);
     const candidate = { lat: latNum, lng: lngNum };
     const geoExisting = existing.map((m) => ({ lat: m.lat as number, lng: m.lng as number }));
     if (isNearDuplicate(candidate, geoExisting)) {
@@ -101,12 +105,13 @@ export async function POST(request: Request): Promise<NextResponse> {
       name: name.trim(),
       market_type: market_type as 'pasar_basah' | 'mart',
       market_subtype: (market_subtype ?? null) as MarketSubtype,
-      district: typeof body.district === 'string' ? body.district : '',
-      address: typeof body.address === 'string' ? body.address : '',
+      district: typeof body.district === 'string' ? body.district.trim() : '',
+      address: typeof body.address === 'string' ? body.address.trim() : '',
       lat: latNum,
       lng: lngNum,
-      hours_json: (body.hours_json ?? {}) as Record<string, string>,
+      hours_json: (body.hours_json ?? {}) as Record<string, unknown>,
       status: 'pending',
+      created_by: typeof body.client_hash === 'string' ? body.client_hash : undefined,
     });
 
     return NextResponse.json(

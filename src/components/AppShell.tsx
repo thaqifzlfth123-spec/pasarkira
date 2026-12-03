@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
+import { useUserPosition } from '@/lib/use-user-position';
 import { BottomNav } from './BottomNav';
 import { BackButton } from './BackButton';
 import { LanguageToggle } from './LanguageToggle';
@@ -11,14 +12,14 @@ import { t } from '@/lib/i18n';
 import type { Lang } from '@/lib/types';
 
 /**
- * Shared responsive shell (design doc §06): phone header with 1-tap BM | EN,
- * a back button on every page except Home, content, fixed bottom tab bar.
- * On laptop the sticky TopNav in the root layout handles navigation.
+ * Shared responsive shell (design doc §06): phone header with active area,
+ * A/A+ toggle, 1-tap BM | EN, back button on subpages, and fixed bottom nav.
  */
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
   const [lang, setLang] = useState<Lang>('ms');
   const pathname = usePathname();
   const showBack = pathname !== '/';
+  const { label: areaLabel } = useUserPosition();
 
   useEffect(() => {
     setLang(loadLang());
@@ -30,7 +31,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       <header className="flex items-center justify-between gap-2 lg:hidden">
         <div>
           <span className="optical-kicker block text-[11px] font-bold uppercase text-muted">
-            {t(lang, 'homeLocation')}
+            {areaLabel ?? t(lang, 'klSelangor')}
           </span>
           <h1 className="optical-title text-xl font-extrabold leading-tight text-emerald">
             {t(lang, 'appTitle')}
@@ -55,7 +56,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       <div className="flex flex-col gap-4">{children}</div>
 
       <footer className="border-t border-line/60 pt-4 text-sm font-medium text-muted">
-        {t(lang, 'appTitle')} · OpenDOSM
+        {t(lang, 'appTitle')} · {t(lang, 'klSelangor')} · OpenDOSM
       </footer>
       <BottomNav lang={lang} />
     </div>

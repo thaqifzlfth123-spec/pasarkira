@@ -1,5 +1,6 @@
 import type { Lang, SpikeTier } from '@/lib/types';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
+import { formatSourceMonth } from '@/lib/pricing';
 
 const TIER_CLASS: Record<SpikeTier, string> = {
   fair: 'bg-card text-fair border-fair',
@@ -24,7 +25,17 @@ export function SpikeBadge({ lang, tier, pct }: { lang: Lang; tier: SpikeTier; p
   );
 }
 
-export function SourceBadge({ lang, badge, hoursAgo }: { lang: Lang; badge: 'live' | 'baseline' | 'estimated' | 'none'; hoursAgo?: number }) {
+export function SourceBadge({
+  lang,
+  badge,
+  hoursAgo,
+  sourceMonth,
+}: {
+  lang: Lang;
+  badge: 'live' | 'baseline' | 'estimated' | 'none';
+  hoursAgo?: number;
+  sourceMonth?: string;
+}) {
   if (badge === 'live') {
     const h = hoursAgo ?? 0;
     const isOld = h >= 24;
@@ -44,17 +55,18 @@ export function SourceBadge({ lang, badge, hoursAgo }: { lang: Lang; badge: 'liv
       </span>
     );
   }
+  const monthLabel = formatSourceMonth(sourceMonth, lang);
   if (badge === 'baseline') {
     return (
       <span className="inline-block rounded-badge border border-muted text-muted px-2 py-0.5 text-xs font-bold bg-card">
-        {t(lang, 'baselineBadge')}
+        {monthLabel ? tf(lang, 'sourceDateBaseline', { month: monthLabel }) : t(lang, 'baselineBadge')}
       </span>
     );
   }
   if (badge === 'estimated') {
     return (
       <span className="inline-block rounded-badge border border-high text-high px-2 py-0.5 text-xs font-bold bg-card">
-        {t(lang, 'estimatedBadge')}
+        {monthLabel ? tf(lang, 'sourceDateEstimated', { month: monthLabel }) : t(lang, 'estimatedBadge')}
       </span>
     );
   }

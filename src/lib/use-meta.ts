@@ -11,10 +11,12 @@ export interface MetaState {
     name: string;
     market_type: string;
     market_subtype?: MarketSubtype;
+    status?: string;
     lat?: number | null;
     lng?: number | null;
     address?: string;
     district?: string;
+    hours_json?: Record<string, unknown>;
   }>;
   items: Item[];
 }

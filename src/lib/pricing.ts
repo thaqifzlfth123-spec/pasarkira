@@ -6,6 +6,21 @@ export interface EffectivePrice {
   price_rm: number | null;
   badge: EffectiveBadge;
   reported_at?: string;
+  source_month?: string;
+}
+
+const MONTHS_MS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Format YYYY-MM (e.g. "2026-11") as "Nov 2026" / "Dis 2026". */
+export function formatSourceMonth(sourceMonth: string | undefined, lang: 'ms' | 'en'): string | null {
+  if (!sourceMonth) return null;
+  const m = sourceMonth.trim().match(/^(\d{4})-(\d{2})$/);
+  if (!m) return sourceMonth.trim() || null;
+  const idx = Number(m[2]) - 1;
+  if (idx < 0 || idx > 11) return sourceMonth.trim();
+  const names = lang === 'ms' ? MONTHS_MS : MONTHS_EN;
+  return `${names[idx]} ${m[1]}`;
 }
 
 /**
@@ -39,11 +54,15 @@ export function resolveEffectivePrice(
 
   const base = ctx.baselines.find((b) => b.market_id === marketId && b.item_id === itemId);
   if (base && base.market_baseline_rm != null) {
-    return { price_rm: base.market_baseline_rm, badge: 'baseline' };
+    return { price_rm: base.market_baseline_rm, badge: 'baseline', source_month: base.source_month };
   }
   const anyDistrict = ctx.baselines.find((b) => b.item_id === itemId);
   if (anyDistrict && anyDistrict.district_median_rm != null) {
-    return { price_rm: anyDistrict.district_median_rm, badge: 'estimated' };
+    return {
+      price_rm: anyDistrict.district_median_rm,
+      badge: 'estimated',
+      source_month: anyDistrict.source_month,
+    };
   }
   return { price_rm: null, badge: 'none' };
 }

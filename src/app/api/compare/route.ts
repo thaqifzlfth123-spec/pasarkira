@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getMarkets, getItems, getBaselines, getLatestLiveReports } from '@/lib/db';
 import { resolveEffectivePrice, spikeShield, basketTotal, spotlightDelta } from '@/lib/pricing';
-import type { MarketSubtype } from '@/lib/types';
+import type { MarketStatus, MarketSubtype } from '@/lib/types';
 
 export interface CompareItem {
   item_id: string;
@@ -9,6 +9,7 @@ export interface CompareItem {
   price_rm: number | null;
   badge: 'live' | 'baseline' | 'estimated' | 'none';
   reported_at?: string;
+  source_month?: string;
   tier: 'fair' | 'high' | 'spike' | null;
   pct: number | null;
 }
@@ -19,10 +20,12 @@ export interface CompareMarket {
   name: string;
   market_type: 'pasar_basah' | 'mart';
   market_subtype: MarketSubtype;
+  status?: MarketStatus;
   lat: number | null;
   lng: number | null;
   address: string;
   district: string;
+  hours_json?: Record<string, unknown>;
   basket_total_rm: number;
   estimated_count: number;
   items: CompareItem[];
@@ -70,7 +73,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: (e as Error).message }, { status: 400 });
     }
 
-    const markets = await getMarkets();
+    const markets = (await getMarkets()).filter((m) => m.status !== 'hidden');
     const [allItems, baselines, liveReports] = await Promise.all([
       getItems(),
       getBaselines(markets.map((m) => m.id)),
@@ -106,18 +109,18 @@ export async function GET(request: Request): Promise<NextResponse> {
         name: market.name,
         market_type: market.market_type,
         market_subtype: market.market_subtype ?? null,
+        status: market.status,
         lat: market.lat ?? null,
         lng: market.lng ?? null,
         address: market.address ?? '',
         district: market.district ?? '',
+        hours_json: market.hours_json ?? {},
         basket_total_rm: basketTotal(priced),
         estimated_count: items.filter((i) => i.badge === 'estimated').length,
         items,
       };
     });
 
-    // Markets with zero priced items rank last (an unpriced basket is not a
-    // RM 0.00 winner), and never enter the Spotlight comparison.
     marketTotals.sort((a, b) => {
       const aPriced = a.items.some((i) => i.price_rm != null);
       const bPriced = b.items.some((i) => i.price_rm != null);

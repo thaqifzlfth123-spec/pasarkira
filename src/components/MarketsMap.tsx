@@ -26,11 +26,17 @@ interface MapMarket {
   basket_total_rm?: number;
 }
 
-function pinIcon(status: string, marketType: string): L.DivIcon {
-  // PasarKira identity: emerald pin for wet markets, terracotta for marts,
-  // amber for pending user additions. Teardrop shape reads as "place".
+function pinIcon(status: string, marketType: string, marketSubtype?: string | null): L.DivIcon {
+  // PasarKira identity: emerald for wet markets, indigo for pasar malam,
+  // terracotta for marts, amber for pending user additions.
   const color =
-    status === 'pending' ? '#B45309' : marketType === 'mart' ? '#C2410C' : '#166534';
+    status === 'pending'
+      ? '#B45309'
+      : marketSubtype === 'pasar_malam'
+        ? '#6D28D9'
+        : marketType === 'mart'
+          ? '#C2410C'
+          : '#166534';
   return L.divIcon({
     className: '',
     html: `
@@ -81,7 +87,7 @@ export function MarketsMap({
           <Marker
             key={m.id}
             position={[m.lat as number, m.lng as number]}
-            icon={pinIcon(m.status, m.market_type)}
+            icon={pinIcon(m.status, m.market_type, m.market_subtype)}
             eventHandlers={
               onSelectMarket
                 ? {

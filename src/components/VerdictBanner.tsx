@@ -11,6 +11,7 @@ export interface Verdict {
 
 export interface ReportOutcome {
   status: 'live' | 'needs_check';
+  price_rm?: number;
   verdict: Verdict | null;
 }
 

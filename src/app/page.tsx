@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ShoppingBasket, MapPin, ChevronRight, Clock } from 'lucide-react';
+import { ShoppingBasket, MapPin, ChevronRight, Clock, Moon, Heart } from 'lucide-react';
 import { t, tf } from '@/lib/i18n';
 import {
   DEFAULT_BASKET_CODES,
@@ -14,18 +14,21 @@ import {
   type BasketEntry,
 } from '@/lib/basket-store';
 import { useMeta } from '@/lib/use-meta';
+import { useUserPosition } from '@/lib/use-user-position';
+import { loadFavourites, subscribeFavourites } from '@/lib/favourites';
+import { dayName, formatSchedule, getSchedule, klClock, opensToday } from '@/lib/hours';
 import { BottomNav } from '@/components/BottomNav';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { TextScaleToggle } from '@/components/TextScaleToggle';
 import { MarketImage } from '@/components/MarketImage';
 import { WazeLink } from '@/components/WazeLink';
+import { OpenBadge } from '@/components/OpenBadge';
+import { FavouriteButton } from '@/components/FavouriteButton';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from './api/compare/route';
 import { haversineKm } from '@/lib/geo';
-import { loadLocation } from '@/lib/location-store';
 
-const KL_CENTRE = { lat: 3.139, lng: 101.6869 };
-const MAX_DISTANCE_KM = 30;
+const MAX_DISTANCE_KM = 40;
 /** Nearby cards shown on home; "Lihat semua" opens /map for the rest. */
 const NEARBY_PREVIEW_COUNT = 3;
 
@@ -40,19 +43,17 @@ interface MarketRow {
   district?: string;
   lat: number | null;
   lng: number | null;
-  hours_json?: Record<string, string>;
+  hours_json?: Record<string, unknown>;
 }
 
-function marketHoursLabel(m: MarketRow, lang: Lang): string {
-  const vals = Object.values(m.hours_json ?? {}).filter(Boolean);
-  if (vals.length > 0) return vals[0];
-  return m.market_type === 'mart' ? t(lang, 'typicalMartHours') : t(lang, 'typicalWetHours');
+function marketTypeBadge(m: MarketRow, lang: Lang): string {
+  if (m.market_subtype === 'pasar_malam') return t(lang, 'typePasarMalam');
+  return t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet');
 }
 
 /**
- * Homepage dashboard (design doc §02): hero + two actions, compact summary
- * metrics synced with the starter/saved basket, and nearby market cards with
- * live basket totals, distance, and typical opening hours.
+ * Homepage dashboard (design doc §02): hero + two actions, savings verdict,
+ * favourite shortcuts, night markets tonight, and nearby KL & Selangor markets.
  */
 export default function Home() {
   const [lang, setLang] = useState<Lang>('ms');
@@ -61,32 +62,26 @@ export default function Home() {
   const [basket, setBasket] = useState<BasketEntry[]>([]);
   const [basketLoaded, setBasketLoaded] = useState(false);
   const [compare, setCompare] = useState<CompareResponse | null>(null);
-  const [userPos, setUserPos] = useState(KL_CENTRE);
+  const [favourites, setFavourites] = useState<string[]>([]);
+  const [todayDay, setTodayDay] = useState<number | null>(null);
+  const { pos: userPos, label: areaLabel, outOfArea } = useUserPosition();
   const { meta, idByCode, items } = useMeta();
 
   useEffect(() => {
     setLang(loadLang());
-    const unsub = subscribeLang(setLang);
+    setFavourites(loadFavourites());
+    setTodayDay(klClock().day);
+    const unsubLang = subscribeLang(setLang);
+    const unsubFav = subscribeFavourites(setFavourites);
     fetch('/api/markets')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('failed'))))
       .then((d: { markets: MarketRow[] }) => setMarkets(d.markets))
       .catch(() => setMarkets([]))
       .finally(() => setMarketsLoaded(true));
-    return unsub;
-  }, []);
-
-  // Use manual location if set, otherwise browser geolocation (falling back to KL centre).
-  useEffect(() => {
-    const setting = loadLocation();
-    if (setting.mode === 'manual') {
-      setUserPos({ lat: setting.lat, lng: setting.lng });
-      return;
-    }
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (p) => setUserPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => setUserPos(KL_CENTRE),
-    );
+    return () => {
+      unsubLang();
+      unsubFav();
+    };
   }, []);
 
   // Bootstrap the same 6-staple starter basket as /compare on first visit.
@@ -115,7 +110,9 @@ export default function Home() {
     fetch(`/api/compare?items=${encodeURIComponent(itemsQ)}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('failed'))))
       .then((d: CompareResponse) => setCompare(d))
-      .catch(() => setCompare(null));
+      .catch((e) => {
+        if (e?.name !== 'AbortError') setCompare(null);
+      });
     return () => controller.abort();
   }, [basket]);
 
@@ -133,20 +130,38 @@ export default function Home() {
   const highest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
   const savings = lowest && highest ? Math.max(0, highest.basket_total_rm - lowest.basket_total_rm) : null;
 
-  // Nearby markets within 30 km (nearest first), plus any active markets without coords.
+  // Nearby markets within KL & Selangor (nearest first); falls back to all markets if none within radius.
   const nearby = useMemo(() => {
     const withCoords = markets
       .filter((m) => m.lat != null && m.lng != null)
       .map((m) => ({ ...m, km: haversineKm(userPos, { lat: m.lat!, lng: m.lng! }) as number | null }))
-      .filter((m) => (m.km ?? 0) <= MAX_DISTANCE_KM)
       .sort((a, b) => (a.km ?? 999) - (b.km ?? 999));
+    const withinRadius = withCoords.filter((m) => (m.km ?? 0) <= MAX_DISTANCE_KM);
+    const chosen = withinRadius.length > 0 ? withinRadius : withCoords;
     const withoutCoords = markets
       .filter((m) => m.lat == null || m.lng == null)
       .map((m) => ({ ...m, km: null as number | null }));
-    return [...withCoords, ...withoutCoords];
+    return [...chosen, ...withoutCoords];
   }, [markets, userPos]);
-  // Home shows only the nearest few; "Lihat semua" goes to /map for the full list.
   const visibleNearby = nearby.slice(0, NEARBY_PREVIEW_COUNT);
+
+  const favMarkets = useMemo(
+    () =>
+      favourites
+        .map((id) => nearby.find((m) => m.id === id))
+        .filter((m): m is (typeof nearby)[number] => Boolean(m)),
+    [favourites, nearby],
+  );
+
+  const tonightNightMarkets = useMemo(() => {
+    if (todayDay == null) return [];
+    const now = new Date();
+    return nearby.filter(
+      (m) => m.market_subtype === 'pasar_malam' && opensToday(getSchedule(m), now),
+    );
+  }, [nearby, todayDay]);
+
+  const locationHeader = areaLabel ?? t(lang, 'klSelangor');
 
   const metrics = [
     { title: t(lang, 'homeMetricBasket'), value: String(itemCount), sub: t(lang, 'homeMetricReady') },
@@ -166,12 +181,12 @@ export default function Home() {
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
-      {/* Pagi Pasar mobile header with Dynamic Type (A/A+) and BM | EN */}
+      {/* Pagi Pasar mobile header with active area, Dynamic Type (A/A+), and BM | EN */}
       <header className="flex items-center justify-between gap-2 lg:hidden">
         <div>
-          <span className="optical-kicker block text-[11px] font-bold uppercase text-muted">
-            {t(lang, 'homeLocation')}
-          </span>
+          <Link href="/settings" className="optical-kicker block text-[11px] font-bold uppercase text-muted hover:text-emerald">
+            {locationHeader}
+          </Link>
           <h1 className="optical-title text-xl font-extrabold leading-tight text-emerald">
             {t(lang, 'appTitle')}
           </h1>
@@ -191,7 +206,7 @@ export default function Home() {
       {/* Hero */}
       <section className="text-center lg:pt-8 lg:pb-4">
         <p className="optical-kicker hidden text-sm font-semibold uppercase text-muted lg:block">
-          {t(lang, 'homeLocation')}
+          {locationHeader}
         </p>
         <h2 className="optical-title mt-1 text-3xl font-extrabold text-emerald sm:text-4xl lg:mt-2 lg:text-5xl">
           {t(lang, 'homeHeadline')}
@@ -218,7 +233,16 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Mobile: Pagi Pasar emerald gradient verdict card */}
+      {outOfArea && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-card px-3.5 py-2.5 text-xs font-medium text-muted">
+          <span>{t(lang, 'outOfAreaNotice')}</span>
+          <Link href="/settings" className="font-bold text-emerald hover:underline">
+            {t(lang, 'changeArea')}
+          </Link>
+        </div>
+      )}
+
+      {/* Mobile: Pagi Pasar emerald gradient verdict card (distinct header & savings pill) */}
       {savings != null && lowest && (
         <section className="sm:hidden">
           <Link
@@ -227,7 +251,7 @@ export default function Home() {
           >
             <div className="flex items-baseline justify-between gap-2">
               <p className="optical-kicker text-xs font-bold uppercase opacity-90">
-                {t(lang, 'savingsToday')}
+                {t(lang, 'cheapestBasketKicker')}
               </p>
               <span className="rm-nums rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">
                 {itemCount} {t(lang, 'itemsCount')}
@@ -265,7 +289,51 @@ export default function Home() {
         ))}
       </section>
 
-      {/* Nearby market cards with live basket totals, distance & typical opening hours */}
+      {/* Favourite markets quick strip */}
+      {favMarkets.length > 0 && (
+        <section>
+          <div className="mb-2.5 flex items-center justify-between">
+            <h3 className="flex items-center gap-1.5 text-lg font-bold">
+              <Heart size={16} className="fill-terracotta text-terracotta" aria-hidden="true" />
+              {t(lang, 'favouritesTitle')}
+            </h3>
+            <Link href="/me" className="text-sm font-bold text-emerald hover:underline">
+              {t(lang, 'navMe')}
+            </Link>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {favMarkets.map((m) => {
+              const row = compare?.markets.find((c) => c.id === m.id);
+              return (
+                <Link
+                  key={m.id}
+                  href={`/market/${m.id}`}
+                  className="flex min-w-[210px] shrink-0 flex-col gap-1.5 rounded-card border border-line bg-card p-3.5 shadow-sm transition hover:border-emerald/50"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-bold">{m.name}</span>
+                    {row && (
+                      <span className="rm-nums shrink-0 text-sm font-extrabold text-emerald">
+                        RM {row.basket_total_rm.toFixed(2)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <OpenBadge market={m} lang={lang} compact />
+                    {m.km != null && (
+                      <span className="rm-nums text-xs font-semibold text-muted">
+                        {m.km.toFixed(1)} {t(lang, 'distanceKm')}
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Nearby market cards with live basket totals, open-now badge & localized schedule */}
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-xl font-bold lg:text-2xl">
@@ -286,7 +354,7 @@ export default function Home() {
           </p>
         ) : nearby.length === 0 ? (
           <p role="status" className="py-4 text-base font-medium text-muted">
-            {t(lang, 'noPricesYet')}
+            {t(lang, 'noNearbyMarkets')}
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
@@ -300,13 +368,22 @@ export default function Home() {
                     isLowest ? 'border-[1.5px] border-emerald' : 'border-line'
                   }`}
                 >
+                  <div className="relative mb-3">
+                    <Link href={`/market/${m.id}`} className="block">
+                      <MarketImage market={m} variant="banner" className="h-32 w-full" />
+                    </Link>
+                    <FavouriteButton
+                      marketId={m.id}
+                      lang={lang}
+                      className="absolute right-2 top-2 shadow-sm"
+                    />
+                  </div>
                   <Link href={`/market/${m.id}`} className="block">
-                    <MarketImage market={m} variant="banner" className="mb-3 h-32 w-full" />
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-[11px] font-bold tracking-wide text-muted">
-                            {t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet')}
+                            {marketTypeBadge(m, lang)}
                           </span>
                           {m.km != null && (
                             <span className="rm-nums text-[11px] font-bold text-muted">
@@ -314,16 +391,19 @@ export default function Home() {
                             </span>
                           )}
                         </div>
-                        <p className="text-lg font-bold">{m.name}</p>
-                        <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted">
+                        <p className="text-lg font-bold leading-snug">{m.name}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <OpenBadge market={m} lang={lang} compact />
+                        </div>
+                        <p className="mt-1 flex items-center gap-1 text-xs font-medium text-muted">
                           <Clock size={12} aria-hidden="true" className="shrink-0" />
-                          <span className="truncate">{marketHoursLabel(m, lang)}</span>
+                          <span className="truncate">{formatSchedule(getSchedule(m), lang)}</span>
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
                         {row ? (
                           <>
-                            <p className={`rm-nums text-lg font-extrabold ${isLowest ? 'text-emerald' : 'text-ink'}`}>
+                            <p className={`rm-nums whitespace-nowrap text-lg font-extrabold ${isLowest ? 'text-emerald' : 'text-ink'}`}>
                               RM {row.basket_total_rm.toFixed(2)}
                             </p>
                             <p className={`text-xs font-semibold ${isLowest ? 'text-emerald' : 'text-muted'}`}>
@@ -355,11 +435,68 @@ export default function Home() {
         )}
       </section>
 
+      {/* Pasar Malam schedule: night markets open tonight in KL & Selangor */}
+      {marketsLoaded && (
+        <section>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-xl font-bold lg:text-2xl">
+              <Moon size={18} className="text-[#6D28D9]" aria-hidden="true" />
+              <span>{t(lang, 'tonightTitle')}</span>
+              {todayDay != null && (
+                <span className="rounded-badge bg-[#EDE9FE] px-2 py-0.5 text-xs font-bold text-[#6D28D9]">
+                  {dayName(todayDay, lang)}
+                </span>
+              )}
+            </h3>
+            <Link
+              href="/map?filter=pasar_malam"
+              className="flex items-center gap-1 text-sm font-bold text-emerald hover:underline"
+            >
+              {t(lang, 'homeViewAll')}
+              <ChevronRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+          {tonightNightMarkets.length === 0 ? (
+            <p className="rounded-card border border-line bg-card p-4 text-sm font-medium text-muted">
+              {t(lang, 'tonightEmpty')}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {tonightNightMarkets.slice(0, 3).map((m) => (
+                <article
+                  key={m.id}
+                  className="flex flex-col justify-between gap-2 rounded-card border border-line bg-card p-4 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <Link href={`/market/${m.id}`} className="min-w-0 flex-1">
+                      <p className="text-base font-bold leading-snug hover:text-emerald">{m.name}</p>
+                      <p className="mt-0.5 text-xs font-medium text-muted">
+                        {m.district}
+                        {m.km != null ? ` · ${m.km.toFixed(1)} ${t(lang, 'distanceKm')}` : ''}
+                      </p>
+                      <p className="mt-1 flex items-center gap-1 text-xs font-medium text-muted">
+                        <Clock size={12} aria-hidden="true" className="shrink-0" />
+                        <span>{formatSchedule(getSchedule(m), lang)}</span>
+                      </p>
+                    </Link>
+                    <FavouriteButton marketId={m.id} lang={lang} />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <OpenBadge market={m} lang={lang} compact />
+                    <WazeLink market={m} lang={lang} variant="compact" />
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       <footer className="mt-2 border-t border-line/60 pt-4 text-center text-sm font-medium text-muted lg:hidden">
-        {t(lang, 'appTitle')} · OpenDOSM
+        {t(lang, 'appTitle')} · {t(lang, 'klSelangor')} · OpenDOSM
       </footer>
       <footer className="hidden border-t border-line/60 pt-4 pb-0 text-center text-sm font-medium text-muted lg:block">
-        {t(lang, 'appTitle')} · OpenDOSM · {t(lang, 'savedLocally')}
+        {t(lang, 'appTitle')} · {t(lang, 'klSelangor')} · OpenDOSM · {t(lang, 'savedLocally')}
       </footer>
 
       <BottomNav lang={lang} />
