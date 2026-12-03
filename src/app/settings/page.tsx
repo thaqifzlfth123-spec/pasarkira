@@ -12,6 +12,8 @@ import {
   subscribeTextScale,
   type TextScale,
 } from '@/lib/basket-store';
+import { AREAS } from '@/lib/areas';
+import { loadLocation, saveLocation, type LocationSetting } from '@/lib/location-store';
 import type { Lang } from '@/lib/types';
 
 type Perm = 'granted' | 'denied' | 'prompt' | 'unknown';
@@ -27,12 +29,16 @@ const STRINGS = {
     textLarge: 'Besar (A+)',
     textHint: 'Saiz besar memudahkan bacaan di pasar pagi.',
     location: 'Lokasi',
+    locAuto: 'Kesan lokasi saya',
+    locManual: 'Pilih kawasan',
+    locArea: 'Kawasan',
+    locAutoNote: 'Pasar dalam radius 30 km dari anda akan dipaparkan. Jika lokasi ditolak, pusat KL digunakan.',
+    locManualNote: 'Pasar dalam radius 30 km dari kawasan ini akan dipaparkan.',
     locGranted: 'Dibenarkan',
     locDenied: 'Ditolak. Benarkan dalam tetapan pelayar anda.',
     locPrompt: 'Belum ditetapkan',
     locUnknown: 'Tidak diketahui',
     allowLocation: 'Benarkan lokasi',
-    locNote: 'Pasar dalam radius 30 km dari anda akan dipaparkan.',
     about: 'Tentang',
     app: 'PasarKira',
     dataSource: 'Sumber data: OpenDOSM',
@@ -47,12 +53,16 @@ const STRINGS = {
     textLarge: 'Large (A+)',
     textHint: 'Larger text makes prices easier to read outdoors.',
     location: 'Location',
+    locAuto: 'Detect my location',
+    locManual: 'Pick an area',
+    locArea: 'Area',
+    locAutoNote: 'Markets within 30 km of you are shown. If location is blocked, KL centre is used.',
+    locManualNote: 'Markets within 30 km of this area are shown.',
     locGranted: 'Allowed',
     locDenied: 'Blocked. Allow it in your browser settings.',
     locPrompt: 'Not set yet',
     locUnknown: 'Unknown',
     allowLocation: 'Allow location',
-    locNote: 'Markets within 30 km of you are shown.',
     about: 'About',
     app: 'PasarKira',
     dataSource: 'Data source: OpenDOSM',
@@ -63,12 +73,14 @@ export default function SettingsPage() {
   const [lang, setLang] = useState<Lang>('ms');
   const [textScale, setTextScale] = useState<TextScale>('normal');
   const [perm, setPerm] = useState<Perm>('unknown');
+  const [location, setLocation] = useState<LocationSetting>({ mode: 'auto' });
 
   useEffect(() => {
     setLang(loadLang());
     const initialScale = loadTextScale();
     setTextScale(initialScale);
     applyTextScale(initialScale);
+    setLocation(loadLocation());
     const unsubLang = subscribeLang(setLang);
     const unsubScale = subscribeTextScale(setTextScale);
     return () => {
@@ -90,11 +102,24 @@ export default function SettingsPage() {
   }, []);
 
   const s = STRINGS[lang === 'en' ? 'en' : 'ms'];
+  const currentAreaId = location.mode === 'manual' ? location.areaId : AREAS[0].id;
 
   const changeLang = (next: Lang) => {
     setLang(next);
     saveLang(next);
     document.documentElement.lang = next;
+  };
+
+  const chooseAuto = () => {
+    const next: LocationSetting = { mode: 'auto' };
+    setLocation(next);
+    saveLocation(next);
+  };
+
+  const chooseArea = (areaId: string) => {
+    const next: LocationSetting = { mode: 'manual', areaId };
+    setLocation(next);
+    saveLocation(next);
   };
 
   const askLocation = () => {
@@ -168,16 +193,58 @@ export default function SettingsPage() {
 
       <section className="bg-card border border-line rounded-card p-4 flex flex-col gap-3">
         <h2 className="text-[19px] font-bold">{s.location}</h2>
-        <p className="text-[16px]">{permLabel[perm]}</p>
-        <p className="text-[14px] font-medium text-muted">{s.locNote}</p>
-        {perm !== 'granted' && perm !== 'denied' && (
-          <button
-            type="button"
-            onClick={askLocation}
-            className="min-h-[48px] rounded-control bg-emerald text-white text-[16px] font-bold"
-          >
-            {s.allowLocation}
-          </button>
+
+        <div className="flex gap-2">
+          {(['auto', 'manual'] as const).map((mode) => {
+            const active = location.mode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => (mode === 'auto' ? chooseAuto() : chooseArea(currentAreaId))}
+                aria-pressed={active}
+                className={`flex-1 min-h-[48px] rounded-control border text-[16px] font-bold ${
+                  active ? 'bg-emerald text-white border-emerald' : 'bg-card text-ink border-line'
+                }`}
+              >
+                {mode === 'auto' ? s.locAuto : s.locManual}
+              </button>
+            );
+          })}
+        </div>
+
+        {location.mode === 'auto' ? (
+          <>
+            <p className="text-[16px]">{permLabel[perm]}</p>
+            <p className="text-[14px] font-medium text-muted">{s.locAutoNote}</p>
+            {perm !== 'granted' && perm !== 'denied' && (
+              <button
+                type="button"
+                onClick={askLocation}
+                className="min-h-[48px] rounded-control bg-emerald text-white text-[16px] font-bold"
+              >
+                {s.allowLocation}
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <label className="flex flex-col gap-1 text-[14px] font-bold text-muted">
+              {s.locArea}
+              <select
+                value={currentAreaId}
+                onChange={(e) => chooseArea(e.target.value)}
+                className="min-h-[48px] rounded-control border border-line bg-card px-3 text-[16px] font-medium text-ink"
+              >
+                {AREAS.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-[14px] font-medium text-muted">{s.locManualNote}</p>
+          </>
         )}
       </section>
 
