@@ -6,6 +6,7 @@ import { loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
 import { BottomNav } from './BottomNav';
 import { BackButton } from './BackButton';
 import { LanguageToggle } from './LanguageToggle';
+import { TextScaleToggle } from './TextScaleToggle';
 import { t } from '@/lib/i18n';
 import type { Lang } from '@/lib/types';
 
@@ -27,19 +28,29 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   return (
     <div className="flex flex-col gap-5">
       <header className="flex items-center justify-between gap-2 lg:hidden">
-        <h1 className="text-xl font-extrabold text-emerald">{t(lang, 'appTitle')}</h1>
-        <LanguageToggle
-          lang={lang}
-          onToggle={(next) => {
-            setLang(next);
-            saveLang(next);
-          }}
-        />
+        <div>
+          <span className="optical-kicker block text-[11px] font-bold uppercase text-muted">
+            {t(lang, 'homeLocation')}
+          </span>
+          <h1 className="optical-title text-xl font-extrabold leading-tight text-emerald">
+            {t(lang, 'appTitle')}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <TextScaleToggle lang={lang} />
+          <LanguageToggle
+            lang={lang}
+            onToggle={(next) => {
+              setLang(next);
+              saveLang(next);
+            }}
+          />
+        </div>
       </header>
 
       {showBack && <BackButton lang={lang} fallbackHref="/" />}
 
-      <h2 className="hidden text-2xl font-bold lg:block">{title}</h2>
+      <h2 className="optical-title hidden text-2xl font-extrabold lg:block">{title}</h2>
 
       <div className="flex flex-col gap-4">{children}</div>
 

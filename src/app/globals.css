@@ -5,23 +5,28 @@
 :root {
   --paper: #F6F7F2;
   --card: #FFFFFF;
-  --ink: #172B23;
-  --muted: #4A514D;
-  --emerald: #17633D;
-  --emerald-hover: #135233;
-  --emerald-active: #0F3F22;
-  --terracotta: #E58A39;
+  --ink: #14261E;
+  --muted: #455A50;
+  --emerald: #15623A;
+  --emerald-hover: #104D2D;
+  --emerald-active: #0C3B22;
+  --terracotta: #D96B27;
   --terracotta-tint: #FDF3E8;
   --savings: #DCEFE1;
-  --fair: #15803D;
-  --high: #B45309;
+  --fair: #15623A;
+  --high: #A15500;
   --spike: #B91C1C;
-  --line: #D9D5C9;
+  --line: #DCE0D6;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+  }
+
+  /* Dynamic Type support for elders & outdoor readability (Apple HIG §15) */
+  html[data-text-scale='large'] {
+    font-size: 114%;
   }
 
   body {
@@ -71,9 +76,44 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Optical typography (Apple HIG §15): tight headings/totals, airy kickers */
+  .optical-title {
+    letter-spacing: -0.02em;
+  }
+
+  .optical-num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
+  }
+
+  .optical-kicker {
+    letter-spacing: 0.06em;
+  }
+
+  /* Pagi Pasar frosted glass material with reduced-transparency fallback (§12, §14) */
+  .glass-bar {
+    background: rgba(255, 255, 255, 0.78);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+
+  /* Pagi Pasar primary emerald hero gradient + soft colored shadow */
+  .hero-emerald {
+    background: linear-gradient(135deg, #15623A 0%, #104D2D 100%);
+    box-shadow: 0 10px 30px -12px rgba(21, 98, 58, 0.45);
+  }
+
   /* Safe-area padding for phones (design doc §06) */
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-bar {
+    background: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 

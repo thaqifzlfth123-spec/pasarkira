@@ -11,6 +11,7 @@ interface Props {
   lang: Lang;
   data: CompareResponse | null;
   itemsMeta: Item[];
+  hideSavingsBanner?: boolean;
 }
 
 function hoursSince(iso: string): number {
@@ -22,7 +23,7 @@ function hoursSince(iso: string): number {
  * before detailed prices; item breakdown is collapsible; coverage and
  * missing prices are clearly indicated.
  */
-export function MarketCompare({ lang, data, itemsMeta }: Props) {
+export function MarketCompare({ lang, data, itemsMeta, hideSavingsBanner = false }: Props) {
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [showBreakdown, setShowBreakdown] = useState(false);
   if (!data) return null;
@@ -37,16 +38,16 @@ export function MarketCompare({ lang, data, itemsMeta }: Props) {
   const compareHeading = tf(lang, 'compareMarketsTitle', { n: ranked.length });
 
   return (
-    <section aria-label={compareHeading} className="flex flex-col gap-6">
-      <h2 className="text-2xl font-bold">{compareHeading}</h2>
+    <section aria-label={compareHeading} className="flex flex-col gap-5">
+      <h2 className="optical-title text-2xl font-extrabold">{compareHeading}</h2>
 
-      {/* Savings banner (design doc §03: savings before detailed prices) */}
-      {spotlight && winner && mart && spotlight.savingsRm > 0 && (
-        <div className="rounded-card bg-emerald p-5 text-white shadow-sm sm:p-6">
-          <p className="text-sm font-semibold uppercase tracking-wide opacity-90">
+      {/* Savings banner (shown when parent does not render the top Pagi Pasar hero) */}
+      {!hideSavingsBanner && spotlight && winner && mart && spotlight.savingsRm > 0 && (
+        <div className="hero-emerald rounded-card p-5 text-white sm:p-6">
+          <p className="optical-kicker text-xs font-bold uppercase opacity-90">
             {t(lang, 'savingsTitle')}
           </p>
-          <p className="rm-nums mt-1 text-4xl font-extrabold">
+          <p className="optical-num mt-1 text-4xl font-extrabold">
             RM {spotlight.savingsRm.toFixed(2)}
           </p>
           <p className="mt-1 text-sm font-medium opacity-90">
@@ -55,35 +56,41 @@ export function MarketCompare({ lang, data, itemsMeta }: Props) {
         </div>
       )}
 
-      {/* Ranked totals with proportion bars (design doc §03) */}
-      <ol className="flex flex-col gap-4">
+      {/* Ranked totals with Pagi Pasar 1.5px winner border & proportion bars */}
+      <ol className="flex flex-col gap-3.5">
         {ranked.map((m, rank) => {
-          const widthPct = Math.max(8, (m.basket_total_rm / maxTotal) * 100);
+          const widthPct = Math.max(10, (m.basket_total_rm / maxTotal) * 100);
+          const isBest = rank === 0;
           return (
-            <li key={m.id} className="rounded-card border border-line bg-card p-4 shadow-sm">
+            <li
+              key={m.id}
+              className={`rounded-card border bg-card p-4 shadow-sm ${
+                isBest ? 'border-[1.5px] border-emerald' : 'border-line'
+              }`}
+            >
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="flex items-center gap-1.5 text-lg font-bold">
+                <h3 className="flex items-center gap-1.5 text-lg font-extrabold">
                   {m.name}
-                  {rank === 0 && <BadgeCheck size={18} className="text-emerald" aria-label={t(lang, 'compareCheapest')} />}
+                  {isBest && <BadgeCheck size={18} className="text-emerald" aria-label={t(lang, 'compareCheapest')} />}
                 </h3>
-                <p className="rm-nums text-xl font-extrabold text-emerald">
+                <p className={`optical-num text-xl font-extrabold ${isBest ? 'text-emerald' : 'text-ink'}`}>
                   RM {m.basket_total_rm.toFixed(2)}
                 </p>
               </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-savings">
+              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#E8EFE9]">
                 <div
-                  className={`h-full rounded-full ${rank === 0 ? 'bg-emerald' : 'bg-muted/25'}`}
+                  className={`h-full rounded-full transition-all duration-300 ${isBest ? 'bg-emerald' : 'bg-[#9AA9A1]'}`}
                   style={{ width: `${widthPct}%` }}
                   aria-hidden="true"
                 />
               </div>
-              <p className="mt-1.5 text-sm font-medium text-muted">
-                {rank === 0
+              <p className={`mt-1.5 text-xs font-bold ${isBest ? 'text-emerald' : 'text-muted'}`}>
+                {isBest
                   ? t(lang, 'compareLowest')
                   : tf(lang, 'compareMore', { amount: `RM ${(m.basket_total_rm - ranked[0].basket_total_rm).toFixed(2)}` })}
               </p>
               {m.estimated_count > 0 && (
-                <p className="mt-1 text-sm font-medium text-muted">
+                <p className="mt-1 text-xs font-medium text-muted">
                   {m.estimated_count} × {t(lang, 'estimatedBadge')} · {t(lang, 'estimatedNote')}
                 </p>
               )}
@@ -92,13 +99,13 @@ export function MarketCompare({ lang, data, itemsMeta }: Props) {
         })}
       </ol>
 
-      {/* Collapsible item breakdown (design doc §03) */}
+      {/* Collapsible item breakdown */}
       <div className="rounded-card border border-line bg-card p-4 shadow-sm">
         <button
           type="button"
           onClick={() => setShowBreakdown(!showBreakdown)}
           aria-expanded={showBreakdown}
-          className="flex h-11 w-full items-center justify-center gap-1 rounded-control text-sm font-bold text-emerald hover:bg-savings"
+          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-control bg-[#EEF5F0] text-sm font-bold text-emerald transition hover:bg-savings active:scale-[0.98]"
         >
           {showBreakdown ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
           {showBreakdown ? t(lang, 'compareHide') : t(lang, 'compareBreakdown')}

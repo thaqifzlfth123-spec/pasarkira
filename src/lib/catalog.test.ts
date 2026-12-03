@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { CATALOG, CATALOG_BY_ID, CATEGORIES, itemCodeById, matchesItemQuery, formatItemUnit } from './catalog';
+import {
+  CATALOG,
+  CATALOG_BY_ID,
+  CATEGORIES,
+  itemCodeById,
+  matchesItemQuery,
+  findMatchingCatalogItem,
+  formatItemUnit,
+} from './catalog';
 import type { ItemCategory } from './types';
 
 const VALID_CATEGORIES: ItemCategory[] = ['ikan', 'sayur', 'ayam', 'kering'];
@@ -92,5 +100,14 @@ describe('staple catalog', () => {
   it('formatItemUnit normalizes legacy ambiguous cooking oil unit to 5kg', () => {
     expect(formatItemUnit({ item_code: 'od-minyaksawit', unit: '5kg / 1kg' })).toBe('5kg');
     expect(formatItemUnit({ item_code: 'od-ayamstandard', unit: '1kg' })).toBe('1kg');
+  });
+
+  it('findMatchingCatalogItem matches AI-detected Malay and English price tag labels', () => {
+    expect(findMatchingCatalogItem(CATALOG, 'Ayam Standard 1kg')?.item_code).toBe('od-ayamstandard');
+    expect(findMatchingCatalogItem(CATALOG, 'Fresh Chicken')?.item_code).toBe('od-ayamstandard');
+    expect(findMatchingCatalogItem(CATALOG, 'Bawang Putih')?.item_code).toBe('od-bawangputih');
+    expect(findMatchingCatalogItem(CATALOG, 'Telur Gred A')?.item_code).toBe('od-telurgredb2');
+    expect(findMatchingCatalogItem(CATALOG, 'Palm Cooking Oil 5kg')?.item_code).toBe('od-minyaksawit');
+    expect(findMatchingCatalogItem(CATALOG, 'Unknown Mystery Gadget')).toBeNull();
   });
 });

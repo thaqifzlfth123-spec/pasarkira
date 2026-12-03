@@ -110,6 +110,46 @@ export function matchesItemQuery(
   return aliases ? aliases.some((a) => a.includes(q) || q.includes(a)) : false;
 }
 
+/**
+ * Resolve an AI-scanned price tag label (e.g. "Ayam Standard 1kg", "Fresh Chicken",
+ * "Telur Gred A") to the best-matching catalog item, preferring longest exact/phrase match.
+ */
+export function findMatchingCatalogItem<
+  T extends Pick<Item, 'item_code' | 'name_bm' | 'name_en'>,
+>(items: T[], rawLabel: string): T | null {
+  const label = rawLabel.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!label) return null;
+
+  let bestItem: T | null = null;
+  let bestScore = 0;
+
+  for (const item of items) {
+    const terms = [
+      item.name_bm.toLowerCase(),
+      item.name_en.toLowerCase(),
+      ...(ITEM_SEARCH_ALIASES[item.item_code] ?? []),
+    ];
+
+    for (const term of terms) {
+      if (!term) continue;
+      let score = 0;
+      if (label === term) {
+        score = 1000 + term.length;
+      } else if (label.includes(term)) {
+        score = 100 + term.length;
+      } else if (term.includes(label) && label.length >= 3) {
+        score = 50 + label.length;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestItem = item;
+      }
+    }
+  }
+
+  return bestItem;
+}
+
 /** Normalize legacy ambiguous DB units like "5kg / 1kg" for cooking oil. */
 export function formatItemUnit(item: { item_code?: string; unit: string }): string {
   if (item.item_code === 'od-minyaksawit' && item.unit.trim() === '5kg / 1kg') {

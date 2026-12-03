@@ -3,6 +3,10 @@ import type { Lang } from './types';
 const BASKET_KEY = 'pasarkira_basket_v1';
 const LANG_KEY = 'pasarkira_lang';
 const LANG_EVENT = 'pasarkira:lang';
+const TEXT_SCALE_KEY = 'pasarkira_text_scale';
+const TEXT_SCALE_EVENT = 'pasarkira:text-scale';
+
+export type TextScale = 'normal' | 'large';
 
 export const DEFAULT_BASKET_CODES = [
   'od-ikankembung',
@@ -72,6 +76,49 @@ export function subscribeLang(callback: (lang: Lang) => void): () => void {
   window.addEventListener('storage', onStorage);
   return () => {
     window.removeEventListener(LANG_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+export function loadTextScale(): TextScale {
+  if (typeof localStorage === 'undefined') return 'normal';
+  return localStorage.getItem(TEXT_SCALE_KEY) === 'large' ? 'large' : 'normal';
+}
+
+export function applyTextScale(scale: TextScale): void {
+  if (typeof document === 'undefined') return;
+  if (scale === 'large') {
+    document.documentElement.dataset.textScale = 'large';
+  } else {
+    delete document.documentElement.dataset.textScale;
+  }
+}
+
+export function saveTextScale(scale: TextScale): void {
+  localStorage.setItem(TEXT_SCALE_KEY, scale);
+  applyTextScale(scale);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<TextScale>(TEXT_SCALE_EVENT, { detail: scale }));
+  }
+}
+
+export function subscribeTextScale(callback: (scale: TextScale) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onCustom = (e: Event) => {
+    const next = (e as CustomEvent<TextScale>).detail;
+    callback(next === 'large' ? 'large' : 'normal');
+  };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === TEXT_SCALE_KEY) {
+      const next = loadTextScale();
+      applyTextScale(next);
+      callback(next);
+    }
+  };
+  window.addEventListener(TEXT_SCALE_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(TEXT_SCALE_EVENT, onCustom);
     window.removeEventListener('storage', onStorage);
   };
 }

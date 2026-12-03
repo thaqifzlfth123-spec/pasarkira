@@ -18,6 +18,7 @@ import type { CompareResponse } from '../api/compare/route';
 import { BasketPicker } from '@/components/BasketPicker';
 import { MarketCompare } from '@/components/MarketCompare';
 import { LanguageToggle } from '@/components/LanguageToggle';
+import { TextScaleToggle } from '@/components/TextScaleToggle';
 import { BottomNav } from '@/components/BottomNav';
 
 /**
@@ -110,14 +111,77 @@ export default function ComparePage() {
   })();
 
   const metaPending = !meta && !metaError;
+  const totalQty = basket.reduce((sum, b) => sum + b.qty, 0);
+  const pricedMarkets = data
+    ? [...data.markets]
+        .filter((m) => m.items.some((i) => i.price_rm != null))
+        .sort((a, b) => a.basket_total_rm - b.basket_total_rm)
+    : [];
+  const heroBest = pricedMarkets[0] ?? null;
+  const heroHighest = pricedMarkets.length > 1 ? pricedMarkets[pricedMarkets.length - 1] : null;
+  const heroSavings =
+    heroBest && heroHighest ? Math.max(0, heroHighest.basket_total_rm - heroBest.basket_total_rm) : 0;
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Phone header (top navbar covers lg+) */}
+      {/* Pagi Pasar mobile header (TopNav covers lg+) */}
       <header className="flex items-center justify-between gap-2 lg:hidden">
-        <h1 className="text-xl font-extrabold text-emerald">{t(lang, 'appTitle')}</h1>
-        <LanguageToggle lang={lang} onToggle={onLangToggle} />
+        <div>
+          <span className="optical-kicker block text-[11px] font-bold uppercase text-muted">
+            {t(lang, 'homeLocation')}
+          </span>
+          <h1 className="optical-title text-xl font-extrabold leading-tight text-emerald">
+            {t(lang, 'appTitle')}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <TextScaleToggle lang={lang} />
+          <LanguageToggle lang={lang} onToggle={onLangToggle} />
+        </div>
       </header>
+
+      {/* Pagi Pasar hero verdict card: winning market, total & savings at a glance */}
+      {heroBest && (
+        <section
+          className={`hero-emerald rounded-card p-5 text-white sm:p-6 ${
+            loading ? 'opacity-75 transition-opacity' : 'transition-opacity'
+          }`}
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="optical-kicker text-xs font-bold uppercase opacity-90">
+              {t(lang, 'compareLowest')}
+            </span>
+            <span className="rm-nums rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold">
+              {totalQty} {t(lang, 'itemsCount')}
+            </span>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium opacity-90">{heroBest.name}</p>
+              <p
+                className="optical-num font-extrabold leading-none"
+                style={{ fontSize: 'clamp(2rem, 6vw, 2.75rem)' }}
+              >
+                RM {heroBest.basket_total_rm.toFixed(2)}
+              </p>
+            </div>
+            {heroSavings > 0 && (
+              <div className="rounded-control bg-white/15 px-3.5 py-2 backdrop-blur-sm">
+                <p className="text-xs font-semibold opacity-90">{t(lang, 'savingsToday')}</p>
+                <p className="optical-num text-xl font-extrabold">RM {heroSavings.toFixed(2)}</p>
+              </div>
+            )}
+          </div>
+
+          {heroHighest && heroSavings > 0 && (
+            <p className="mt-2.5 text-xs font-medium opacity-90">
+              {heroBest.name} {t(lang, 'compareVs')} {heroHighest.name} (RM{' '}
+              {heroHighest.basket_total_rm.toFixed(2)})
+            </p>
+          )}
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: editable basket */}
@@ -165,7 +229,12 @@ export default function ComparePage() {
                   {t(lang, 'refreshingPrices')}
                 </p>
               )}
-              <MarketCompare lang={lang} data={data} itemsMeta={data.items_meta as never} />
+              <MarketCompare
+                lang={lang}
+                data={data}
+                itemsMeta={data.items_meta as never}
+                hideSavingsBanner={Boolean(heroBest)}
+              />
 
               <div className="mt-6 flex gap-3">
                 <a

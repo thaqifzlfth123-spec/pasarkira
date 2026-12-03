@@ -8,6 +8,7 @@ import { loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
 import type { Lang } from '@/lib/types';
 import { useEffect, useState } from 'react';
 import { LanguageToggle } from './LanguageToggle';
+import { TextScaleToggle } from './TextScaleToggle';
 
 /**
  * Shared navigation (design doc §05):
@@ -34,11 +35,11 @@ export function TopNav() {
   return (
     <nav
       aria-label="primary"
-      className="sticky top-0 z-[1100] hidden border-b border-line/60 bg-card/95 backdrop-blur lg:block"
+      className="glass-bar sticky top-0 z-[1100] hidden border-b border-ink/[0.08] lg:block"
     >
       <div className="mx-auto flex h-16 w-full max-w-dashboard items-center justify-between px-8">
         <div className="flex items-center gap-8">
-          <Link href="/" className="text-xl font-extrabold text-emerald">
+          <Link href="/" className="optical-title text-xl font-extrabold text-emerald">
             PasarKira
           </Link>
           <ul className="flex items-center gap-6">
@@ -52,8 +53,8 @@ export function TopNav() {
                   <Link
                     href={tab.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex items-center gap-1.5 text-base font-semibold ${
-                      active ? 'text-emerald' : 'text-ink/70 hover:text-emerald'
+                    className={`flex items-center gap-1.5 text-base font-semibold transition ${
+                      active ? 'text-emerald' : 'text-ink/75 hover:text-emerald'
                     }`}
                   >
                     <tab.Icon size={18} aria-hidden="true" />
@@ -64,13 +65,16 @@ export function TopNav() {
             })}
           </ul>
         </div>
-        <LanguageToggle
-          lang={lang}
-          onToggle={(next) => {
-            setLang(next);
-            saveLang(next);
-          }}
-        />
+        <div className="flex items-center gap-2">
+          <TextScaleToggle lang={lang} />
+          <LanguageToggle
+            lang={lang}
+            onToggle={(next) => {
+              setLang(next);
+              saveLang(next);
+            }}
+          />
+        </div>
       </div>
     </nav>
   );

@@ -2,7 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
-import { loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
+import {
+  applyTextScale,
+  loadLang,
+  loadTextScale,
+  saveLang,
+  saveTextScale,
+  subscribeLang,
+  subscribeTextScale,
+  type TextScale,
+} from '@/lib/basket-store';
 import type { Lang } from '@/lib/types';
 
 type Perm = 'granted' | 'denied' | 'prompt' | 'unknown';
@@ -13,6 +22,10 @@ const STRINGS = {
     language: 'Bahasa',
     malay: 'Bahasa Melayu',
     english: 'English',
+    textSize: 'Saiz teks',
+    textNormal: 'Normal (A)',
+    textLarge: 'Besar (A+)',
+    textHint: 'Saiz besar memudahkan bacaan di pasar pagi.',
     location: 'Lokasi',
     locGranted: 'Dibenarkan',
     locDenied: 'Ditolak. Benarkan dalam tetapan pelayar anda.',
@@ -29,6 +42,10 @@ const STRINGS = {
     language: 'Language',
     malay: 'Bahasa Melayu',
     english: 'English',
+    textSize: 'Text size',
+    textNormal: 'Normal (A)',
+    textLarge: 'Large (A+)',
+    textHint: 'Larger text makes prices easier to read outdoors.',
     location: 'Location',
     locGranted: 'Allowed',
     locDenied: 'Blocked. Allow it in your browser settings.',
@@ -44,11 +61,20 @@ const STRINGS = {
 
 export default function SettingsPage() {
   const [lang, setLang] = useState<Lang>('ms');
+  const [textScale, setTextScale] = useState<TextScale>('normal');
   const [perm, setPerm] = useState<Perm>('unknown');
 
   useEffect(() => {
     setLang(loadLang());
-    return subscribeLang(setLang);
+    const initialScale = loadTextScale();
+    setTextScale(initialScale);
+    applyTextScale(initialScale);
+    const unsubLang = subscribeLang(setLang);
+    const unsubScale = subscribeTextScale(setTextScale);
+    return () => {
+      unsubLang();
+      unsubScale();
+    };
   }, []);
 
   // Read the current location permission, if the browser reports it.
@@ -110,6 +136,34 @@ export default function SettingsPage() {
             );
           })}
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-card border border-line bg-card p-4">
+        <h2 className="text-[19px] font-bold">{s.textSize}</h2>
+        <div className="flex gap-2">
+          {(['normal', 'large'] as const).map((code) => {
+            const active = textScale === code;
+            return (
+              <button
+                key={code}
+                type="button"
+                onClick={() => {
+                  setTextScale(code);
+                  saveTextScale(code);
+                }}
+                aria-pressed={active}
+                className={`flex-1 min-h-[48px] rounded-control border text-[16px] font-bold transition active:scale-[0.98] ${
+                  active
+                    ? 'border-emerald bg-emerald text-white'
+                    : 'border-line bg-card text-ink'
+                }`}
+              >
+                {code === 'normal' ? s.textNormal : s.textLarge}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[14px] font-medium text-muted">{s.textHint}</p>
       </section>
 
       <section className="bg-card border border-line rounded-card p-4 flex flex-col gap-3">

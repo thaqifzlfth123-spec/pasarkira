@@ -259,7 +259,7 @@ export default function MapPage() {
               <Crosshair size={20} aria-hidden="true" />
             </button>
 
-            <div className="pointer-events-auto rounded-t-card border-t border-line bg-card shadow-2xl">
+            <div className="glass-bar pointer-events-auto rounded-t-card border-t border-ink/10 shadow-2xl">
               <button
                 type="button"
                 onClick={() => setSheetOpen(!sheetOpen)}

@@ -79,7 +79,7 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
 
   return (
     <section aria-label={t(lang, 'basketTitle')} className="rounded-card border border-line bg-card p-4 shadow-sm sm:p-5">
-      <h2 className="text-2xl font-bold">{t(lang, 'basketTitle')}</h2>
+      <h2 className="optical-title text-2xl font-extrabold">{t(lang, 'basketTitle')}</h2>
       <p className="mt-0.5 text-sm font-medium text-muted">
         {basket.length} {t(lang, 'itemsCount')} · {t(lang, 'savedLocally')}
       </p>
@@ -111,18 +111,18 @@ export function BasketPicker({ lang, basket, allItems, onChange }: Props) {
                   type="button"
                   aria-label={`${t(lang, 'qty')}: ${name} -1`}
                   onClick={() => setQty(entry.item_id, entry.qty - 1)}
-                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-[19px] font-bold transition active:scale-95 active:bg-paper"
+                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line bg-paper text-[19px] font-bold transition active:scale-95"
                 >
                   <Minus size={18} aria-hidden="true" />
                 </button>
-                <span className="rm-nums w-8 text-center text-base font-bold" aria-live="polite">
+                <span className="rm-nums w-8 text-center text-base font-extrabold" aria-live="polite">
                   {entry.qty}
                 </span>
                 <button
                   type="button"
                   aria-label={`${t(lang, 'qty')}: ${name} +1`}
                   onClick={() => setQty(entry.item_id, entry.qty + 1)}
-                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-[19px] font-bold transition active:scale-95 active:bg-paper"
+                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line bg-paper text-[19px] font-bold transition active:scale-95"
                 >
                   <Plus size={18} aria-hidden="true" />
                 </button>

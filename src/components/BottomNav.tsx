@@ -24,7 +24,7 @@ export function BottomNav({ lang }: { lang: Lang }) {
   return (
     <nav
       aria-label="primary"
-      className="fixed bottom-0 inset-x-0 z-[1100] border-t border-line bg-card/95 backdrop-blur lg:hidden safe-bottom"
+      className="glass-bar fixed bottom-0 inset-x-0 z-[1100] border-t border-ink/10 shadow-[0_-1px_0_rgba(255,255,255,0.65)_inset] lg:hidden safe-bottom"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {TABS.map((tab) => {
@@ -37,12 +37,12 @@ export function BottomNav({ lang }: { lang: Lang }) {
               <Link
                 href={tab.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 ${
+                className={`flex min-h-[58px] flex-col items-center justify-center gap-1 px-1 transition active:scale-[0.95] ${
                   active ? 'text-emerald' : 'text-muted'
                 }`}
               >
-                <tab.Icon size={22} strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
-                <span className="text-xs font-bold leading-none">{t(lang, tab.key)}</span>
+                <tab.Icon size={21} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
+                <span className="text-[11px] font-bold leading-none">{t(lang, tab.key)}</span>
               </Link>
             </li>
           );
