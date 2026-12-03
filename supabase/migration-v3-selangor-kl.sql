@@ -1,15 +1,24 @@
--- PasarKira v3 KL & Selangor Expansion Migration (idempotent).
--- Scope: Kuala Lumpur & Selangor wet markets & marts ONLY.
+-- PasarKira v3 Kuala Lumpur 10 Wet Markets + Pasar Staples Migration (idempotent).
 --
 -- What this migration does:
 --   1. Standardizes hours_json on existing markets (PB01-PB06, MT01) to structured
 --      schedules so BM/EN formatting and "Open now" badges work consistently.
 --   2. Hides any legacy pasar_malam rows so only wet markets and marts appear.
---   3. Adds 9 KL & Selangor wet markets (PB07-PB15) and 1 Selangor mart (MT02).
+--   3. Adds 10 real DBKL Kuala Lumpur wet markets (PB07-PB16), each paired with
+--      a dedicated storefront image in public/markets/PB07.jpg..PB16.jpg:
+--        PB07: Pasar Pudu
+--        PB08: Pasar Wirawati Kampung Pandan
+--        PB09: Pasar Besar Cheras
+--        PB10: Pasar Besar Gombak
+--        PB11: Pasar Pagi Taman OUG
+--        PB12: Pasar Batu 4½ Jalan Klang Lama
+--        PB13: Pasar Air Panas
+--        PB14: Pasar Jinjang Utara
+--        PB15: Pasar Kampung Baru Salak Selatan
+--        PB16: Pasar Pekan Sungai Besi
 --   4. Adds 15 everyday Malaysian pasar items & real pasar units (1 papan eggs,
 --      ikat greens, 1kg oil packet, 10kg rice, tauhu, tempe, kelapa parut, sotong, etc.).
---   5. Seeds Klang Valley baseline_prices (source_month = '2026-11') for all new
---      markets and items.
+--   5. Seeds Klang Valley baseline_prices (source_month = '2026-11') across PB01-PB16 & MT01.
 --   6. Adds an index on price_reports(user_hash, reported_at desc) for /me contributions.
 --
 -- Safe to re-run in the Supabase SQL Editor.
@@ -48,7 +57,7 @@ update public.markets
 set status = 'hidden'
 where market_subtype = 'pasar_malam';
 
--- 3. Upsert KL & Selangor wet markets and Selangor mart benchmark.
+-- 3. Upsert 10 Kuala Lumpur wet markets (PB07-PB16).
 insert into public.markets (
   premise_code,
   name,
@@ -62,17 +71,16 @@ insert into public.markets (
   status
 )
 values
-  -- Kuala Lumpur wet markets
   (
     'PB07',
-    'Pasar Besar Pudu',
+    'Pasar Pudu',
     'pasar_basah',
     null,
     'WP KL',
-    'Jalan Kijang, Pudu, 55100 Kuala Lumpur',
+    'Jalan Pasar Baharu, Pudu, 55100 Kuala Lumpur',
     3.1342,
-    101.7136,
-    '{"schedule":[{"days":[2,3,4,5,6,0],"open":"06:00","close":"14:00"}]}'::jsonb,
+    101.7168,
+    '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"06:00","close":"14:00"}]}'::jsonb,
     'active'
   ),
   (
@@ -81,108 +89,106 @@ values
     'pasar_basah',
     null,
     'WP KL',
-    'Jalan Wirawati 6, Kampung Pandan, 55100 Kuala Lumpur',
-    3.1445,
-    101.7347,
-    '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"06:00","close":"13:00"}]}'::jsonb,
-    'active'
-  ),
-  -- Selangor wet markets
-  (
-    'PB09',
-    'Pasar Besar Klang',
-    'pasar_basah',
-    null,
-    'Klang, Selangor',
-    'Jalan Meru, 41050 Klang, Selangor',
-    3.0512,
-    101.4488,
-    '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"05:00","close":"14:00"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PB10',
-    'Pasar Moden Seksyen 6 Shah Alam',
-    'pasar_basah',
-    null,
-    'Shah Alam, Selangor',
-    'Jalan Nuri 6/2, Seksyen 6, 40000 Shah Alam, Selangor',
-    3.0846,
-    101.5143,
-    '{"schedule":[{"days":[2,3,4,5,6,0],"open":"06:00","close":"14:00"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PB11',
-    'Pasar Pagi SS2 Petaling Jaya',
-    'pasar_basah',
-    null,
-    'Petaling Jaya, Selangor',
-    'Jalan SS 2/61, SS 2, 47300 Petaling Jaya, Selangor',
-    3.1167,
-    101.6223,
-    '{"schedule":[{"days":[2,3,4,5,6,0],"open":"06:00","close":"12:00"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PB12',
-    'Pasar Besar Kajang',
-    'pasar_basah',
-    null,
-    'Kajang, Selangor',
-    'Jalan Besar, Bandar Kajang, 43000 Kajang, Selangor',
-    2.9922,
-    101.7879,
+    'Jalan Wirawati, Kampung Pandan, 55100 Kuala Lumpur',
+    3.1385,
+    101.7342,
     '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"06:00","close":"14:00"}]}'::jsonb,
     'active'
   ),
   (
-    'PB13',
-    'Pasar Pagi Taman Wawasan Puchong',
+    'PB09',
+    'Pasar Besar Cheras',
     'pasar_basah',
     null,
-    'Puchong, Selangor',
-    'Jalan Wawasan 2/22, Pusat Bandar Puchong, 47160 Puchong, Selangor',
-    3.0279,
-    101.6152,
-    '{"schedule":[{"days":[2,3,4,5,6,0],"open":"06:00","close":"12:00"}]}'::jsonb,
+    'WP KL',
+    'Taman Tenaga, Cheras, 56000 Kuala Lumpur',
+    3.1129,
+    101.7241,
+    '{"schedule":[{"days":[2,3,4,5,6,0],"open":"06:00","close":"13:00"}]}'::jsonb,
+    'active'
+  ),
+  (
+    'PB10',
+    'Pasar Besar Gombak',
+    'pasar_basah',
+    null,
+    'WP KL',
+    'Batu 5, Jalan Gombak, 53100 Kuala Lumpur',
+    3.2095,
+    101.7040,
+    '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"06:00","close":"13:00"}]}'::jsonb,
+    'active'
+  ),
+  (
+    'PB11',
+    'Pasar Pagi Taman OUG',
+    'pasar_basah',
+    null,
+    'WP KL',
+    'Medan Hujan Rahmat, Taman OUG, 58200 Kuala Lumpur',
+    3.0742,
+    101.6729,
+    '{"schedule":[{"days":[2,3,4,5,6,0],"open":"06:00","close":"12:30"}]}'::jsonb,
+    'active'
+  ),
+  (
+    'PB12',
+    'Pasar Batu 4½ Jalan Klang Lama',
+    'pasar_basah',
+    null,
+    'WP KL',
+    'Batu 4½, Jalan Klang Lama, 58000 Kuala Lumpur',
+    3.0897,
+    101.6716,
+    '{"schedule":[{"days":[2,3,4,5,6,0],"open":"06:00","close":"12:30"}]}'::jsonb,
+    'active'
+  ),
+  (
+    'PB13',
+    'Pasar Air Panas',
+    'pasar_basah',
+    null,
+    'WP KL',
+    'Jalan Ayer Jerneh, Kampung Baru Air Panas, 53200 Kuala Lumpur',
+    3.1893,
+    101.7187,
+    '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"06:00","close":"13:00"}]}'::jsonb,
     'active'
   ),
   (
     'PB14',
-    'Pasar Awam Subang Jaya SS15',
+    'Pasar Jinjang Utara',
     'pasar_basah',
     null,
-    'Subang Jaya, Selangor',
-    'Jalan SS 15/8, SS 15, 47500 Subang Jaya, Selangor',
-    3.0764,
-    101.5880,
+    'WP KL',
+    'Jalan Jinjang Indah 1, Jinjang Utara, 52000 Kuala Lumpur',
+    3.2116,
+    101.6583,
     '{"schedule":[{"days":[2,3,4,5,6,0],"open":"06:00","close":"13:00"}]}'::jsonb,
     'active'
   ),
   (
     'PB15',
-    'Pasar Besar Ampang',
+    'Pasar Kampung Baru Salak Selatan',
     'pasar_basah',
     null,
-    'Ampang, Selangor',
-    'Jalan Besar Ampang, 68000 Ampang, Selangor',
-    3.1489,
-    101.7623,
+    'WP KL',
+    'Jalan 9, Kampung Baru Salak Selatan, 57100 Kuala Lumpur',
+    3.0899,
+    101.7067,
     '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"06:00","close":"13:00"}]}'::jsonb,
     'active'
   ),
-  -- Selangor mart benchmark
   (
-    'MT02',
-    'Mart Subang Jaya',
-    'mart',
-    'supermarket',
-    'Subang Jaya, Selangor',
-    'Jalan SS 16/1, 47500 Subang Jaya, Selangor',
-    3.0736,
-    101.5867,
-    '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"08:00","close":"22:00"}]}'::jsonb,
+    'PB16',
+    'Pasar Pekan Sungai Besi',
+    'pasar_basah',
+    null,
+    'WP KL',
+    'Jalan Suasa, Pekan Sungai Besi, 57000 Kuala Lumpur',
+    3.0605,
+    101.7097,
+    '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"06:00","close":"13:00"}]}'::jsonb,
     'active'
   )
 on conflict (premise_code) do update set
@@ -220,8 +226,8 @@ on conflict (item_code) do update set
   category = excluded.category,
   unit = excluded.unit;
 
--- 5. Seed baseline prices for all new items across all markets,
---    and all existing items across the new KL & Selangor markets.
+-- 5. Seed baseline prices for all new items across PB01-PB16 & MT01,
+--    and all existing items across the 10 new Kuala Lumpur wet markets.
 with new_item_medians (item_code, district_median_rm, source_month) as (
   values
     ('od-telur30b', 12.60::numeric, '2026-11'),
@@ -266,17 +272,17 @@ market_multipliers (premise_code, ikan_m, ayam_m, sayur_m, kering_m) as (
     ('PB04', 0.96::numeric, 0.98::numeric, 0.93::numeric, 1.01::numeric),
     ('PB05', 1.03::numeric, 1.02::numeric, 1.02::numeric, 1.04::numeric),
     ('PB06', 0.90::numeric, 0.94::numeric, 0.86::numeric, 0.98::numeric),
-    ('PB07', 0.93::numeric, 0.96::numeric, 0.90::numeric, 1.00::numeric),
+    ('PB07', 0.92::numeric, 0.96::numeric, 0.90::numeric, 1.00::numeric),
     ('PB08', 0.95::numeric, 0.97::numeric, 0.92::numeric, 1.01::numeric),
-    ('PB09', 0.89::numeric, 0.94::numeric, 0.88::numeric, 0.99::numeric),
-    ('PB10', 0.95::numeric, 0.97::numeric, 0.93::numeric, 1.01::numeric),
-    ('PB11', 1.01::numeric, 1.00::numeric, 0.98::numeric, 1.02::numeric),
-    ('PB12', 0.92::numeric, 0.95::numeric, 0.90::numeric, 0.99::numeric),
-    ('PB13', 0.96::numeric, 0.98::numeric, 0.94::numeric, 1.00::numeric),
-    ('PB14', 1.00::numeric, 0.99::numeric, 0.97::numeric, 1.02::numeric),
+    ('PB09', 0.94::numeric, 0.97::numeric, 0.91::numeric, 1.00::numeric),
+    ('PB10', 0.93::numeric, 0.96::numeric, 0.90::numeric, 0.99::numeric),
+    ('PB11', 0.98::numeric, 0.99::numeric, 0.95::numeric, 1.02::numeric),
+    ('PB12', 0.96::numeric, 0.98::numeric, 0.93::numeric, 1.01::numeric),
+    ('PB13', 0.95::numeric, 0.97::numeric, 0.92::numeric, 1.00::numeric),
+    ('PB14', 0.93::numeric, 0.95::numeric, 0.89::numeric, 0.99::numeric),
     ('PB15', 0.94::numeric, 0.96::numeric, 0.91::numeric, 1.00::numeric),
-    ('MT01', 1.12::numeric, 1.06::numeric, 1.10::numeric, 1.02::numeric),
-    ('MT02', 1.10::numeric, 1.05::numeric, 1.08::numeric, 1.01::numeric)
+    ('PB16', 0.92::numeric, 0.95::numeric, 0.89::numeric, 0.99::numeric),
+    ('MT01', 1.12::numeric, 1.06::numeric, 1.10::numeric, 1.02::numeric)
 )
 insert into public.baseline_prices (
   market_id,

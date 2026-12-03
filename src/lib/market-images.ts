@@ -16,6 +16,16 @@ export const MARKET_IMAGE_FILES: Readonly<Record<string, string>> = {
   PB04: 'PB04.jpg', // Pasar Basah Pagi Alam Damai
   PB05: 'PB05.jpg', // Pasar Besar Taman Tun Dr. Ismail
   PB06: 'PB06.jpg', // Pasar Harian Selayang
+  PB07: 'PB07.jpg', // Pasar Pudu
+  PB08: 'PB08.jpg', // Pasar Wirawati Kampung Pandan
+  PB09: 'PB09.jpg', // Pasar Besar Cheras
+  PB10: 'PB10.jpg', // Pasar Besar Gombak
+  PB11: 'PB11.jpg', // Pasar Pagi Taman OUG
+  PB12: 'PB12.jpg', // Pasar Batu 4½ Jalan Klang Lama
+  PB13: 'PB13.jpg', // Pasar Air Panas
+  PB14: 'PB14.jpg', // Pasar Jinjang Utara
+  PB15: 'PB15.jpg', // Pasar Kampung Baru Salak Selatan
+  PB16: 'PB16.jpg', // Pasar Pekan Sungai Besi
 };
 
 export const MARKET_IMAGE_CODES: ReadonlySet<string> = new Set<string>(
