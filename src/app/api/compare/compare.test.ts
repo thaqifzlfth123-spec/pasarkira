@@ -16,9 +16,9 @@ import { getMarkets, getItems, getBaselines, getLatestLiveReports } from '@/lib/
 import type { BaselinePrice, Market, PriceReport } from '@/lib/types';
 
 const markets: Market[] = [
-  { id: 'p1', premise_code: 'PB01', name: 'Pasar Chow Kit', market_type: 'pasar_basah', district: 'WP KL', address: '' },
-  { id: 'p2', premise_code: 'PB02', name: 'Pasar Sentul', market_type: 'pasar_basah', district: 'WP KL', address: '' },
-  { id: 'm1', premise_code: 'MT01', name: 'Mart C', market_type: 'mart', district: 'WP KL', address: '' },
+  { id: 'p1', premise_code: 'PB01', name: 'Pasar Chow Kit', market_type: 'pasar_basah', district: 'WP KL', address: 'Jalan Raja Laut', lat: 3.1528, lng: 101.6893, hours_json: {}, status: 'active', market_subtype: null, confirm_count: 0 },
+  { id: 'p2', premise_code: 'PB02', name: 'Pasar Sentul', market_type: 'pasar_basah', district: 'WP KL', address: 'Jalan Sentul', lat: 3.1748, lng: 101.6934, hours_json: {}, status: 'active', market_subtype: null, confirm_count: 0 },
+  { id: 'm1', premise_code: 'MT01', name: 'Mart C', market_type: 'mart', district: 'WP KL', address: 'Jalan Kuching', lat: 3.1667, lng: 101.68, hours_json: {}, status: 'active', market_subtype: 'hypermarket', confirm_count: 0 },
 ];
 
 const baselines: BaselinePrice[] = [
@@ -56,6 +56,12 @@ describe('GET /api/compare', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.markets.map((m: { id: string }) => m.id)).toEqual(['p1', 'p2', 'm1']);
+    expect(body.markets[0].premise_code).toBe('PB01');
+    expect(body.markets[0].lat).toBe(3.1528);
+    expect(body.markets[0].lng).toBe(101.6893);
+    expect(body.markets[0].address).toBe('Jalan Raja Laut');
+    expect(body.markets[0].district).toBe('WP KL');
+    expect(body.markets[2].market_subtype).toBe('hypermarket');
     expect(body.markets[0].basket_total_rm).toBe(15.5);
     const kembungAtP1 = body.markets[0].items[0];
     expect(kembungAtP1.badge).toBe('live');

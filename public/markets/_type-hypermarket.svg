@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" fill="none">
+  <rect width="320" height="180" fill="#EFF6FF"/>
+  <path d="M0 148h320v32H0z" fill="#DCE7F3"/>
+  <path d="M16 148h288" stroke="#172B23" stroke-width="3" stroke-linecap="round"/>
+  <!-- Wide hypermarket warehouse facade -->
+  <rect x="38" y="46" width="244" height="102" rx="6" fill="#FFFFFF" stroke="#172B23" stroke-width="3"/>
+  <rect x="38" y="46" width="244" height="28" rx="6" fill="#1D4ED8" stroke="#172B23" stroke-width="3"/>
+  <rect x="38" y="68" width="244" height="10" fill="#E58A39" stroke="#172B23" stroke-width="2.5"/>
+  <rect x="108" y="53" width="104" height="11" rx="3" fill="#FFFFFF"/>
+  <!-- Wide double glass entrance -->
+  <rect x="116" y="92" width="88" height="56" rx="4" fill="#DBEAFE" stroke="#172B23" stroke-width="2.5"/>
+  <path d="M160 92v56" stroke="#172B23" stroke-width="2.5"/>
+  <!-- Side windows -->
+  <rect x="54" y="96" width="48" height="36" rx="4" fill="#DCEFE1" stroke="#172B23" stroke-width="2.5"/>
+  <rect x="218" y="96" width="48" height="36" rx="4" fill="#FDF3E8" stroke="#172B23" stroke-width="2.5"/>
+  <!-- Trolley icon -->
+  <path d="M228 107h6l3 13h16l3-9h-18" stroke="#172B23" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="238" cy="125" r="2.5" fill="#172B23"/>
+  <circle cx="250" cy="125" r="2.5" fill="#172B23"/>
+</svg>

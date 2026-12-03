@@ -3,7 +3,10 @@ import type { Market } from './types';
 export type SearchableMarket = Pick<
   Market,
   'id' | 'name' | 'address' | 'status' | 'lat' | 'lng' | 'market_type' | 'market_subtype'
->;
+> & {
+  premise_code?: string;
+  district?: string;
+};
 
 /**
  * Case-insensitive search over market name, address, and type strings.

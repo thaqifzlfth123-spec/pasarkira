@@ -6,6 +6,8 @@ import type { CompareMarket, CompareResponse } from '@/app/api/compare/route';
 import type { Item, Lang } from '@/lib/types';
 import { t, tf } from '@/lib/i18n';
 import { ItemRow } from './ItemRow';
+import { MarketImage } from './MarketImage';
+import { WazeLink } from './WazeLink';
 
 interface Props {
   lang: Lang;
@@ -68,12 +70,21 @@ export function MarketCompare({ lang, data, itemsMeta, hideSavingsBanner = false
                 isBest ? 'border-[1.5px] border-emerald' : 'border-line'
               }`}
             >
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="flex items-center gap-1.5 text-lg font-extrabold">
-                  {m.name}
-                  {isBest && <BadgeCheck size={18} className="text-emerald" aria-label={t(lang, 'compareCheapest')} />}
-                </h3>
-                <p className={`optical-num text-xl font-extrabold ${isBest ? 'text-emerald' : 'text-ink'}`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <MarketImage market={m} variant="thumb" className="h-12 w-12" />
+                  <h3 className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold">
+                    <span className="truncate">{m.name}</span>
+                    {isBest && (
+                      <BadgeCheck
+                        size={18}
+                        className="shrink-0 text-emerald"
+                        aria-label={t(lang, 'compareCheapest')}
+                      />
+                    )}
+                  </h3>
+                </div>
+                <p className={`optical-num shrink-0 text-xl font-extrabold ${isBest ? 'text-emerald' : 'text-ink'}`}>
                   RM {m.basket_total_rm.toFixed(2)}
                 </p>
               </div>
@@ -84,11 +95,14 @@ export function MarketCompare({ lang, data, itemsMeta, hideSavingsBanner = false
                   aria-hidden="true"
                 />
               </div>
-              <p className={`mt-1.5 text-xs font-bold ${isBest ? 'text-emerald' : 'text-muted'}`}>
-                {isBest
-                  ? t(lang, 'compareLowest')
-                  : tf(lang, 'compareMore', { amount: `RM ${(m.basket_total_rm - ranked[0].basket_total_rm).toFixed(2)}` })}
-              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className={`text-xs font-bold ${isBest ? 'text-emerald' : 'text-muted'}`}>
+                  {isBest
+                    ? t(lang, 'compareLowest')
+                    : tf(lang, 'compareMore', { amount: `RM ${(m.basket_total_rm - ranked[0].basket_total_rm).toFixed(2)}` })}
+                </p>
+                <WazeLink market={m} lang={lang} variant="compact" />
+              </div>
               {m.estimated_count > 0 && (
                 <p className="mt-1 text-xs font-medium text-muted">
                   {m.estimated_count} × {t(lang, 'estimatedBadge')} · {t(lang, 'estimatedNote')}

@@ -17,6 +17,8 @@ import { useMeta } from '@/lib/use-meta';
 import { BottomNav } from '@/components/BottomNav';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { TextScaleToggle } from '@/components/TextScaleToggle';
+import { MarketImage } from '@/components/MarketImage';
+import { WazeLink } from '@/components/WazeLink';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from './api/compare/route';
 import { haversineKm } from '@/lib/geo';
@@ -24,13 +26,18 @@ import { loadLocation } from '@/lib/location-store';
 
 const KL_CENTRE = { lat: 3.139, lng: 101.6869 };
 const MAX_DISTANCE_KM = 30;
+/** Nearby cards shown on home; "Lihat semua" opens /map for the rest. */
+const NEARBY_PREVIEW_COUNT = 3;
 
 interface MarketRow {
   id: string;
+  premise_code?: string;
   name: string;
   status: string;
   market_type?: string;
   market_subtype?: string | null;
+  address?: string;
+  district?: string;
   lat: number | null;
   lng: number | null;
   hours_json?: Record<string, string>;
@@ -138,6 +145,8 @@ export default function Home() {
       .map((m) => ({ ...m, km: null as number | null }));
     return [...withCoords, ...withoutCoords];
   }, [markets, userPos]);
+  // Home shows only the nearest few; "Lihat semua" goes to /map for the full list.
+  const visibleNearby = nearby.slice(0, NEARBY_PREVIEW_COUNT);
 
   const metrics = [
     { title: t(lang, 'homeMetricBasket'), value: String(itemCount), sub: t(lang, 'homeMetricReady') },
@@ -281,57 +290,65 @@ export default function Home() {
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-            {nearby.map((m) => {
+            {visibleNearby.map((m) => {
               const row = compare?.markets.find((c) => c.id === m.id);
               const isLowest = row != null && lowest != null && row.id === lowest.id;
               return (
-                <Link
+                <article
                   key={m.id}
-                  href={`/market/${m.id}`}
-                  className={`rounded-card border bg-card p-4 shadow-sm transition hover:border-emerald/50 active:scale-[0.99] ${
+                  className={`flex flex-col overflow-hidden rounded-card border bg-card p-4 shadow-sm transition hover:border-emerald/50 ${
                     isLowest ? 'border-[1.5px] border-emerald' : 'border-line'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-bold tracking-wide text-muted">
-                          {t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet')}
-                        </span>
-                        {m.km != null && (
-                          <span className="rm-nums text-[11px] font-bold text-muted">
-                            {m.km.toFixed(1)} {t(lang, 'distanceKm')}
+                  <Link href={`/market/${m.id}`} className="block">
+                    <MarketImage market={m} variant="banner" className="mb-3 h-32 w-full" />
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold tracking-wide text-muted">
+                            {t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet')}
                           </span>
+                          {m.km != null && (
+                            <span className="rm-nums text-[11px] font-bold text-muted">
+                              {m.km.toFixed(1)} {t(lang, 'distanceKm')}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-lg font-bold">{m.name}</p>
+                        <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted">
+                          <Clock size={12} aria-hidden="true" className="shrink-0" />
+                          <span className="truncate">{marketHoursLabel(m, lang)}</span>
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        {row ? (
+                          <>
+                            <p className={`rm-nums text-lg font-extrabold ${isLowest ? 'text-emerald' : 'text-ink'}`}>
+                              RM {row.basket_total_rm.toFixed(2)}
+                            </p>
+                            <p className={`text-xs font-semibold ${isLowest ? 'text-emerald' : 'text-muted'}`}>
+                              {isLowest ? t(lang, 'compareCheapest') : t(lang, 'homeBasketTotal')}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-xs font-medium text-muted">
+                            {compare ? t(lang, 'noPricesYet') : t(lang, 'loadingPrices')}
+                          </p>
                         )}
                       </div>
-                      <p className="text-lg font-bold">{m.name}</p>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted">
-                        <Clock size={12} aria-hidden="true" className="shrink-0" />
-                        <span className="truncate">{marketHoursLabel(m, lang)}</span>
-                      </p>
                     </div>
-                    <div className="shrink-0 text-right">
-                      {row ? (
-                        <>
-                          <p className={`rm-nums text-lg font-extrabold ${isLowest ? 'text-emerald' : 'text-ink'}`}>
-                            RM {row.basket_total_rm.toFixed(2)}
-                          </p>
-                          <p className={`text-xs font-semibold ${isLowest ? 'text-emerald' : 'text-muted'}`}>
-                            {isLowest ? t(lang, 'compareCheapest') : t(lang, 'homeBasketTotal')}
-                          </p>
-                        </>
-                      ) : (
-                        <p className="text-xs font-medium text-muted">
-                          {compare ? t(lang, 'noPricesYet') : t(lang, 'loadingPrices')}
-                        </p>
-                      )}
-                    </div>
+                  </Link>
+                  <div className="mt-3 flex items-center justify-between gap-2 pt-1">
+                    <Link
+                      href={`/market/${m.id}`}
+                      className="inline-flex items-center gap-0.5 text-sm font-semibold text-emerald hover:underline"
+                    >
+                      {t(lang, 'homeDetails')}
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </Link>
+                    <WazeLink market={m} lang={lang} variant="compact" />
                   </div>
-                  <span className="mt-2 inline-flex items-center gap-0.5 text-sm font-semibold text-emerald">
-                    {t(lang, 'homeDetails')}
-                    <ChevronRight size={14} aria-hidden="true" />
-                  </span>
-                </Link>
+                </article>
               );
             })}
           </div>

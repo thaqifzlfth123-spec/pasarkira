@@ -42,11 +42,12 @@ beforeEach(() => {
 });
 
 describe('GET /api/markets', () => {
-  it('returns active markets with geo fields', async () => {
+  it('returns active markets with geo fields and premise_code', async () => {
     const res = await GET();
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.markets).toHaveLength(2);
+    expect(body.markets[0].premise_code).toBe('PB01');
     expect(body.markets[0].lat).toBe(3.1528);
   });
 });

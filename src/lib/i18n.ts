@@ -151,6 +151,11 @@ export const DICT_MS: Record<string, string> = {
   mapLowest: 'Terendah',
   typeWetLabel: 'Pasar basah',
   typeMartLabel: 'Mart',
+  openInWaze: 'Buka di Waze',
+  wazeDirections: 'Arah Waze ke {market}',
+  marketDirections: 'Arah ke pasar',
+  openInGoogleMaps: 'Google Maps',
+  marketImageAlt: 'Gambar {market}',
 };
 
 export const DICT_EN: Record<string, string> = {
@@ -304,6 +309,11 @@ export const DICT_EN: Record<string, string> = {
   mapLowest: 'Lowest',
   typeWetLabel: 'Wet market',
   typeMartLabel: 'Mart',
+  openInWaze: 'Open in Waze',
+  wazeDirections: 'Waze directions to {market}',
+  marketDirections: 'Directions',
+  openInGoogleMaps: 'Google Maps',
+  marketImageAlt: 'Image of {market}',
 };
 
 export type I18nKey = keyof typeof DICT_EN;

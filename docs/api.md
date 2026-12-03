@@ -16,6 +16,7 @@ Response `200`:
   "markets": [
     {
       "id": "uuid",
+      "premise_code": "PB01",
       "name": "Pasar Chow Kit",
       "market_type": "pasar_basah",
       "market_subtype": null,
@@ -49,6 +50,7 @@ Response `200`:
   "markets": [
     {
       "id": "uuid",
+      "premise_code": "PB01",
       "name": "Pasar Chow Kit",
       "market_type": "pasar_basah",
       "market_subtype": null,
@@ -57,6 +59,7 @@ Response `200`:
       "lng": 101.6893,
       "address": "Jalan Raja Laut, Kuala Lumpur",
       "district": "WP KL",
+      "hours_json": {},
       "confirm_count": 0
     }
   ]
@@ -117,8 +120,14 @@ Response `200` (markets ranked ascending by basket total):
   "markets": [
     {
       "id": "uuid",
+      "premise_code": "PB01",
       "name": "Pasar Chow Kit",
       "market_type": "pasar_basah",
+      "market_subtype": null,
+      "lat": 3.1528,
+      "lng": 101.6893,
+      "address": "Jalan Raja Laut, Kuala Lumpur",
+      "district": "WP KL",
       "basket_total_rm": 21.02,
       "estimated_count": 1,
       "items": [

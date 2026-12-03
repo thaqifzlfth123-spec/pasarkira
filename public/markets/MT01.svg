@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" fill="none">
+  <rect width="320" height="180" fill="#F1F5F9"/>
+  <path d="M0 148h320v32H0z" fill="#E2E8F0"/>
+  <path d="M20 148h280" stroke="#172B23" stroke-width="3" stroke-linecap="round"/>
+  <!-- Mart KL / modern grocery store facade -->
+  <rect x="52" y="42" width="216" height="106" rx="8" fill="#FFFFFF" stroke="#172B23" stroke-width="3"/>
+  <rect x="52" y="42" width="216" height="32" rx="8" fill="#17633D" stroke="#172B23" stroke-width="3"/>
+  <rect x="52" y="62" width="216" height="12" fill="#E58A39" stroke="#172B23" stroke-width="2.5"/>
+  <!-- Fascia emblem -->
+  <rect x="116" y="49" width="88" height="12" rx="3" fill="#FFFFFF"/>
+  <!-- Sliding glass doors & display windows -->
+  <rect x="68" y="88" width="52" height="44" rx="4" fill="#DCEFE1" stroke="#172B23" stroke-width="2.5"/>
+  <path d="M76 104h36m-36 14h36" stroke="#17633D" stroke-width="3" stroke-linecap="round"/>
+  <rect x="132" y="88" width="56" height="60" rx="4" fill="#E0F2FE" stroke="#172B23" stroke-width="2.5"/>
+  <path d="M160 88v60" stroke="#172B23" stroke-width="2.5"/>
+  <rect x="200" y="88" width="52" height="44" rx="4" fill="#FDF3E8" stroke="#172B23" stroke-width="2.5"/>
+  <!-- Trolley silhouette -->
+  <path d="M210 102h6l4 16h20l4-11h-23" stroke="#172B23" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="222" cy="124" r="3" fill="#172B23"/>
+  <circle cx="236" cy="124" r="3" fill="#172B23"/>
+</svg>

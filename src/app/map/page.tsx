@@ -11,6 +11,8 @@ import { filterMarkets, type SearchableMarket } from '@/lib/market-search';
 import { useMeta } from '@/lib/use-meta';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { BottomNav } from '@/components/BottomNav';
+import { MarketImage } from '@/components/MarketImage';
+import { WazeLink } from '@/components/WazeLink';
 import type { CompareResponse } from '@/app/api/compare/route';
 import type { Lang } from '@/lib/types';
 
@@ -130,7 +132,12 @@ export default function MapPage() {
         if (filter === 'all') return true;
         const group = m.market_subtype ?? m.market_type;
         if (filter === 'pasar') return group === 'pasar_basah' || group === 'pasar_malam';
-        return group === 'mart' || group === 'hypermarket' || group === 'mini_mart';
+        return (
+          group === 'mart' ||
+          group === 'hypermarket' ||
+          group === 'mini_mart' ||
+          group === 'supermarket'
+        );
       })
       .map((m) => ({
         ...m,
@@ -284,34 +291,37 @@ export default function MapPage() {
                   {selectedMarket ? (
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-bold tracking-wide text-muted">
-                              {t(lang, selectedMarket.market_type === 'mart' ? 'typeMart' : 'typeWet')}
-                            </span>
-                            {selectedMarket.id === lowestMarketId && (
-                              <span className="rounded-badge bg-savings px-2 py-0.5 text-[11px] font-bold text-emerald">
-                                {t(lang, 'compareCheapest')}
+                        <div className="flex min-w-0 items-start gap-3">
+                          <MarketImage market={selectedMarket} variant="thumb" className="h-14 w-14" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-bold tracking-wide text-muted">
+                                {t(lang, selectedMarket.market_type === 'mart' ? 'typeMart' : 'typeWet')}
                               </span>
+                              {selectedMarket.id === lowestMarketId && (
+                                <span className="rounded-badge bg-savings px-2 py-0.5 text-[11px] font-bold text-emerald">
+                                  {t(lang, 'compareCheapest')}
+                                </span>
+                              )}
+                            </div>
+                            <h2 className="text-xl font-bold">{selectedMarket.name}</h2>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm font-medium text-muted">
+                              {selectedMarket.distance_km != null && (
+                                <span className="rm-nums">
+                                  {selectedMarket.distance_km.toFixed(1)} {t(lang, 'distanceKm')}
+                                </span>
+                              )}
+                              <span className="inline-flex items-center gap-1">
+                                <Clock size={13} aria-hidden="true" />
+                                {hoursSummary(selectedMarket, lang)}
+                              </span>
+                            </div>
+                            {selectedMarket.basket_total_rm != null && (
+                              <p className="rm-nums mt-1 text-base font-extrabold text-emerald">
+                                {t(lang, 'homeBasketTotal')}: RM {selectedMarket.basket_total_rm.toFixed(2)}
+                              </p>
                             )}
                           </div>
-                          <h2 className="text-xl font-bold">{selectedMarket.name}</h2>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm font-medium text-muted">
-                            {selectedMarket.distance_km != null && (
-                              <span className="rm-nums">
-                                {selectedMarket.distance_km.toFixed(1)} {t(lang, 'distanceKm')}
-                              </span>
-                            )}
-                            <span className="inline-flex items-center gap-1">
-                              <Clock size={13} aria-hidden="true" />
-                              {hoursSummary(selectedMarket, lang)}
-                            </span>
-                          </div>
-                          {selectedMarket.basket_total_rm != null && (
-                            <p className="rm-nums mt-1 text-base font-extrabold text-emerald">
-                              {t(lang, 'homeBasketTotal')}: RM {selectedMarket.basket_total_rm.toFixed(2)}
-                            </p>
-                          )}
                         </div>
                         <button
                           type="button"
@@ -322,12 +332,15 @@ export default function MapPage() {
                           <X size={18} aria-hidden="true" />
                         </button>
                       </div>
-                      <Link
-                        href={`/market/${selectedMarket.id}`}
-                        className="mt-3 flex h-12 items-center justify-center rounded-control bg-emerald text-base font-bold text-white"
-                      >
-                        {t(lang, 'marketDetails')}
-                      </Link>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <Link
+                          href={`/market/${selectedMarket.id}`}
+                          className="flex h-12 items-center justify-center rounded-control bg-emerald px-3 text-sm font-bold text-white sm:text-base"
+                        >
+                          {t(lang, 'marketDetails')}
+                        </Link>
+                        <WazeLink market={selectedMarket} lang={lang} variant="button" className="w-full" />
+                      </div>
                     </div>
                   ) : (
                     <>
@@ -344,29 +357,32 @@ export default function MapPage() {
                           </li>
                         )}
                         {results.slice(0, 12).map((m) => (
-                          <li key={m.id} className="rounded-control border border-line px-3 py-2">
+                          <li key={m.id} className="flex items-center gap-2 rounded-control border border-line px-2.5 py-2">
                             <button
                               type="button"
                               onClick={() => setSelected(m.id)}
-                              className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left"
+                              className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 text-left"
                             >
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="truncate text-base font-semibold">{m.name}</span>
-                                  {m.id === lowestMarketId && (
-                                    <span className="shrink-0 rounded-badge bg-savings px-1.5 py-0.5 text-[11px] font-bold text-emerald">
-                                      {t(lang, 'mapLowest')}
-                                    </span>
-                                  )}
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <MarketImage market={m} variant="thumb" className="h-10 w-10" />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="truncate text-base font-semibold">{m.name}</span>
+                                    {m.id === lowestMarketId && (
+                                      <span className="shrink-0 rounded-badge bg-savings px-1.5 py-0.5 text-[11px] font-bold text-emerald">
+                                        {t(lang, 'mapLowest')}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="mt-0.5 flex items-center gap-2 text-xs font-medium text-muted">
+                                    {m.distance_km != null && (
+                                      <span className="rm-nums">
+                                        {m.distance_km.toFixed(1)} {t(lang, 'distanceKm')}
+                                      </span>
+                                    )}
+                                    <span className="truncate">{hoursSummary(m, lang)}</span>
+                                  </p>
                                 </div>
-                                <p className="mt-0.5 flex items-center gap-2 text-xs font-medium text-muted">
-                                  {m.distance_km != null && (
-                                    <span className="rm-nums">
-                                      {m.distance_km.toFixed(1)} {t(lang, 'distanceKm')}
-                                    </span>
-                                  )}
-                                  <span className="truncate">{hoursSummary(m, lang)}</span>
-                                </p>
                               </div>
                               {m.basket_total_rm != null && (
                                 <span className="rm-nums shrink-0 text-sm font-extrabold text-emerald">
@@ -374,6 +390,7 @@ export default function MapPage() {
                                 </span>
                               )}
                             </button>
+                            <WazeLink market={m} lang={lang} variant="compact" className="shrink-0" />
                           </li>
                         ))}
                       </ul>
@@ -433,30 +450,33 @@ export default function MapPage() {
                   selected === m.id ? 'border-emerald' : 'border-line'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold tracking-wide text-muted">
-                        {t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet')}
-                      </span>
-                      {m.id === lowestMarketId && (
-                        <span className="rounded-badge bg-savings px-2 py-0.5 text-[11px] font-bold text-emerald">
-                          {t(lang, 'compareCheapest')}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <MarketImage market={m} variant="thumb" className="h-14 w-14" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold tracking-wide text-muted">
+                          {t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet')}
+                        </span>
+                        {m.id === lowestMarketId && (
+                          <span className="rounded-badge bg-savings px-2 py-0.5 text-[11px] font-bold text-emerald">
+                            {t(lang, 'compareCheapest')}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-lg font-bold">{m.name}</h3>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted">
+                        <Clock size={12} aria-hidden="true" />
+                        {hoursSummary(m, lang)}
+                      </p>
+                      {m.status === 'pending' && (
+                        <span className="rounded-badge border border-high px-2 text-xs font-bold text-high">
+                          {t(lang, 'newMarketLabel')}
                         </span>
                       )}
                     </div>
-                    <h3 className="text-lg font-bold">{m.name}</h3>
-                    <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted">
-                      <Clock size={12} aria-hidden="true" />
-                      {hoursSummary(m, lang)}
-                    </p>
-                    {m.status === 'pending' && (
-                      <span className="rounded-badge border border-high px-2 text-xs font-bold text-high">
-                        {t(lang, 'newMarketLabel')}
-                      </span>
-                    )}
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     {m.basket_total_rm != null && (
                       <p className="rm-nums text-base font-extrabold text-emerald">
                         RM {m.basket_total_rm.toFixed(2)}
@@ -469,23 +489,14 @@ export default function MapPage() {
                     )}
                   </div>
                 </div>
-                <div className="mt-2 flex items-center justify-between">
+                <div className="mt-3 flex items-center justify-between gap-2">
                   <Link
                     href={`/market/${m.id}`}
                     className="text-sm font-semibold text-emerald hover:underline"
                   >
                     {t(lang, 'marketDetails')}
                   </Link>
-                  {m.lat != null && m.lng != null && (
-                    <a
-                      href={`https://www.openstreetmap.org/?mlat=${m.lat}&mlon=${m.lng}#map=17/${m.lat}/${m.lng}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm font-medium text-muted hover:text-emerald"
-                    >
-                      {lang === 'ms' ? 'Arah' : 'Directions'}
-                    </a>
-                  )}
+                  <WazeLink market={m} lang={lang} variant="compact" />
                 </div>
               </li>
             ))}

@@ -3,20 +3,23 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { Navigation, MapPin, Clock } from 'lucide-react';
+import { MapPin, Clock } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 import { DEFAULT_BASKET_CODES, loadBasket, loadLang, subscribeLang } from '@/lib/basket-store';
 import { formatItemUnit } from '@/lib/catalog';
 import { haversineKm } from '@/lib/geo';
 import { useMeta } from '@/lib/use-meta';
 import { ItemIcon } from '@/components/ItemIcon';
+import { MarketImage } from '@/components/MarketImage';
+import { WazeLink } from '@/components/WazeLink';
 import { SourceBadge, SpikeBadge } from '@/components/StatusBadge';
 import type { CompareMarket, CompareResponse } from '@/app/api/compare/route';
 import type { ItemCategory, Lang } from '@/lib/types';
 
 interface MarketDetail {
   id: string;
+  premise_code?: string;
   name: string;
   market_type: string;
   market_subtype: string | null;
@@ -38,19 +41,6 @@ const TYPE_LABELS: Record<string, { ms: string; en: string }> = {
   supermarket: { ms: 'Supermarket', en: 'Supermarket' },
   mini_mart: { ms: 'Speedmart', en: 'Speedmart' },
 };
-
-const STRINGS = {
-  ms: {
-    waze: 'Waze',
-    gmaps: 'Google Maps',
-    directions: 'Arah ke pasar',
-  },
-  en: {
-    waze: 'Waze',
-    gmaps: 'Google Maps',
-    directions: 'Directions',
-  },
-} as const;
 
 function marketLabel(market: MarketDetail, lang: Lang): string {
   const key = market.market_subtype ?? market.market_type;
@@ -116,7 +106,6 @@ export default function MarketDetailPage() {
     return () => controller.abort();
   }, [meta, idByCode, items]);
 
-  const s = STRINGS[lang === 'en' ? 'en' : 'ms'];
   const hasCoords = market?.lat != null && market?.lng != null;
   const distanceKm = hasCoords
     ? Math.round(haversineKm(KL_CENTRE, { lat: market!.lat!, lng: market!.lng! }) * 10) / 10
@@ -145,6 +134,11 @@ export default function MarketDetailPage() {
       {market && (
         <>
           <section className="flex flex-col gap-3 rounded-card border border-line bg-card p-4 shadow-sm sm:p-5">
+            <MarketImage
+              market={market}
+              variant="banner"
+              alt={tf(lang, 'marketImageAlt', { market: market.name })}
+            />
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
@@ -177,19 +171,11 @@ export default function MarketDetailPage() {
             </p>
 
             <div className="mt-1 flex flex-col gap-2">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted">{s.directions}</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-muted">
+                {t(lang, 'marketDirections')}
+              </p>
               <div className="grid grid-cols-2 gap-2">
-                {hasCoords && (
-                  <a
-                    href={`https://waze.com/ul?ll=${market.lat},${market.lng}&navigate=yes`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex min-h-[48px] items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-card px-3 text-sm font-bold text-ink hover:border-emerald/40 sm:text-base"
-                  >
-                    <Navigation size={16} aria-hidden="true" />
-                    {s.waze}
-                  </a>
-                )}
+                <WazeLink market={market} lang={lang} variant="button" className="w-full" />
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${searchQuery}`}
                   target="_blank"
@@ -197,7 +183,7 @@ export default function MarketDetailPage() {
                   className="flex min-h-[48px] items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-line bg-card px-3 text-sm font-bold text-ink hover:border-emerald/40 sm:text-base"
                 >
                   <MapPin size={16} aria-hidden="true" />
-                  {s.gmaps}
+                  {t(lang, 'openInGoogleMaps')}
                 </a>
               </div>
             </div>

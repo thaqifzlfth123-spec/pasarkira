@@ -8,14 +8,20 @@ import Link from 'next/link';
 import type { GeoPoint } from '@/lib/geo';
 import { t } from '@/lib/i18n';
 import type { Lang } from '@/lib/types';
+import { MarketImage } from './MarketImage';
+import { WazeLink } from './WazeLink';
 
 interface MapMarket {
   id: string;
+  premise_code?: string;
   name: string;
   status: string;
   lat: number | null;
   lng: number | null;
   market_type: string;
+  market_subtype?: string | null;
+  address?: string;
+  district?: string;
   distance_km?: number;
   basket_total_rm?: number;
 }
@@ -85,17 +91,30 @@ export function MarketsMap({
             }
           >
             <Popup>
-              <span className="font-bold">{m.name}</span>
-              {m.status === 'pending' ? ` · ${t(lang, 'newMarketLabel')}` : ''}
-              {m.distance_km != null ? ` · ${m.distance_km.toFixed(1)} ${t(lang, 'distanceKm')}` : ''}
-              {m.basket_total_rm != null ? (
-                <>
-                  <br />
-                  <span className="font-bold text-emerald">RM {m.basket_total_rm.toFixed(2)}</span>
-                </>
-              ) : null}
-              <br />
-              <Link href={`/market/${m.id}`}>{t(lang, 'marketDetails')}</Link>
+              <div className="flex min-w-[200px] flex-col gap-2">
+                <div className="flex items-start gap-2">
+                  <MarketImage market={m} variant="thumb" className="h-11 w-11" />
+                  <div className="min-w-0">
+                    <span className="block font-bold leading-snug text-ink">{m.name}</span>
+                    <span className="text-xs text-muted">
+                      {m.status === 'pending' ? `${t(lang, 'newMarketLabel')}` : ''}
+                      {m.status === 'pending' && m.distance_km != null ? ' · ' : ''}
+                      {m.distance_km != null ? `${m.distance_km.toFixed(1)} ${t(lang, 'distanceKm')}` : ''}
+                    </span>
+                    {m.basket_total_rm != null ? (
+                      <span className="block font-bold text-emerald">
+                        RM {m.basket_total_rm.toFixed(2)}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <Link href={`/market/${m.id}`} className="text-xs font-bold !text-emerald hover:underline">
+                    {t(lang, 'marketDetails')}
+                  </Link>
+                  <WazeLink market={m} lang={lang} variant="compact" className="!text-emerald" />
+                </div>
+              </div>
             </Popup>
           </Marker>
         ))}
