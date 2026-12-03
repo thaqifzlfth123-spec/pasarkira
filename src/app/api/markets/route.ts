@@ -5,14 +5,14 @@ import { isInServiceArea } from '@/lib/region';
 import type { MarketSubtype } from '@/lib/types';
 
 const MARKET_TYPES = new Set(['pasar_basah', 'mart']);
-const SUBTYPES = new Set(['pasar_malam', 'hypermarket', 'mini_mart', 'supermarket', null, undefined]);
+const SUBTYPES = new Set(['hypermarket', 'mini_mart', 'supermarket', null, undefined]);
 
 export async function GET(): Promise<NextResponse> {
   try {
     const markets = await getMarkets();
     return NextResponse.json({
       markets: markets
-        .filter((m) => m.status !== 'hidden')
+        .filter((m) => m.status !== 'hidden' && m.market_subtype !== 'pasar_malam')
         .map((m) => ({
           id: m.id,
           premise_code: m.premise_code,

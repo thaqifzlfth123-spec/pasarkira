@@ -10,7 +10,7 @@ export async function GET(): Promise<NextResponse> {
     const [markets, items] = await Promise.all([getMarkets(), getItems()]);
     return NextResponse.json({
       markets: markets
-        .filter((m) => m.status !== 'hidden')
+        .filter((m) => m.status !== 'hidden' && m.market_subtype !== 'pasar_malam')
         .map((m) => ({
           id: m.id,
           premise_code: m.premise_code,

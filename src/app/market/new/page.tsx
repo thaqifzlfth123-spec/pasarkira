@@ -7,20 +7,16 @@ import { AppShell } from '@/components/AppShell';
 import { t } from '@/lib/i18n';
 import { loadLang, subscribeLang } from '@/lib/basket-store';
 import { AREAS } from '@/lib/areas';
-import { dayName } from '@/lib/hours';
 import { clientHash } from '@/lib/client-hash';
 import { recordContribution } from '@/lib/contributions';
 import { isInServiceArea, KL_CENTRE } from '@/lib/region';
 import type { Lang } from '@/lib/types';
-
-const NIGHT_DAYS = [1, 2, 3, 4, 5, 6, 0];
 
 export default function NewMarketPage() {
   const [lang, setLang] = useState<Lang>('ms');
   const [name, setName] = useState('');
   const [marketType, setMarketType] = useState<'pasar_basah' | 'mart'>('pasar_basah');
   const [subtype, setSubtype] = useState('');
-  const [nightDays, setNightDays] = useState<number[]>([6]);
   const [areaId, setAreaId] = useState(AREAS[0].id);
   const [address, setAddress] = useState('');
   const [pin, setPin] = useState(KL_CENTRE);
@@ -59,12 +55,6 @@ export default function NewMarketPage() {
     );
   }
 
-  function toggleNightDay(day: number) {
-    setNightDays((prev) =>
-      prev.includes(day) ? (prev.length > 1 ? prev.filter((d) => d !== day) : prev) : [...prev, day],
-    );
-  }
-
   async function submit() {
     setSubmitting(true);
     setResult(null);
@@ -74,10 +64,6 @@ export default function NewMarketPage() {
         ? 'WP KL'
         : `${selectedArea.name}, Selangor`
       : 'WP KL';
-    const hoursJson =
-      marketType === 'pasar_basah' && subtype === 'pasar_malam'
-        ? { schedule: [{ days: nightDays, open: '17:00', close: '22:00' }] }
-        : {};
 
     try {
       const res = await fetch('/api/markets', {
@@ -86,12 +72,11 @@ export default function NewMarketPage() {
         body: JSON.stringify({
           name,
           market_type: marketType,
-          market_subtype: subtype || null,
+          market_subtype: marketType === 'mart' && subtype ? subtype : null,
           district,
           address,
           lat: pin.lat,
           lng: pin.lng,
-          hours_json: hoursJson,
           client_hash: clientHash(),
         }),
       });
@@ -123,18 +108,12 @@ export default function NewMarketPage() {
   const klAreas = AREAS.filter((a) => a.state === 'KL');
   const selangorAreas = AREAS.filter((a) => a.state === 'Selangor');
 
-  const subtypeOptions =
-    marketType === 'pasar_basah'
-      ? [
-          { value: '', label: t(lang, 'filterPasarBasah') },
-          { value: 'pasar_malam', label: t(lang, 'filterPasarMalam') },
-        ]
-      : [
-          { value: '', label: t(lang, 'filterMart') },
-          { value: 'supermarket', label: 'Supermarket' },
-          { value: 'hypermarket', label: t(lang, 'filterHypermarket') },
-          { value: 'mini_mart', label: 'Mini Mart' },
-        ];
+  const martSubtypes = [
+    { value: '', label: t(lang, 'filterMart') },
+    { value: 'supermarket', label: 'Supermarket' },
+    { value: 'hypermarket', label: t(lang, 'filterHypermarket') },
+    { value: 'mini_mart', label: 'Mini Mart' },
+  ];
 
   return (
     <AppShell title={t(lang, 'addMarket')}>
@@ -150,7 +129,7 @@ export default function NewMarketPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="min-h-[48px] w-full rounded-control border border-line bg-card px-3 text-[16px] font-normal text-ink outline-none focus:border-emerald"
-            placeholder={lang === 'ms' ? 'Contoh: Pasar Malam Seksyen 17' : 'E.g. Seksyen 17 Night Market'}
+            placeholder={lang === 'ms' ? 'Contoh: Pasar Pagi Seksyen 17' : 'E.g. Seksyen 17 Wet Market'}
           />
         </label>
 
@@ -181,49 +160,25 @@ export default function NewMarketPage() {
           </div>
         </fieldset>
 
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-[14px] font-bold text-muted">{t(lang, 'marketSubtypeLabel')}</legend>
-          <div className="flex flex-wrap gap-2">
-            {subtypeOptions.map((opt) => (
-              <button
-                key={opt.value || 'default'}
-                type="button"
-                aria-pressed={subtype === opt.value}
-                onClick={() => setSubtype(opt.value)}
-                className={`min-h-[42px] rounded-control border px-3.5 text-sm font-bold transition ${
-                  subtype === opt.value
-                    ? 'border-emerald bg-savings text-emerald'
-                    : 'border-line bg-card text-ink'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        {marketType === 'pasar_basah' && subtype === 'pasar_malam' && (
+        {marketType === 'mart' && (
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-[14px] font-bold text-muted">{t(lang, 'pasarMalamDaysLabel')}</legend>
-            <div className="flex flex-wrap gap-1.5">
-              {NIGHT_DAYS.map((d) => {
-                const active = nightDays.includes(d);
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleNightDay(d)}
-                    className={`min-h-[40px] rounded-control border px-3 text-xs font-bold transition ${
-                      active
-                        ? 'border-[#6D28D9] bg-[#EDE9FE] text-[#6D28D9]'
-                        : 'border-line bg-card text-ink'
-                    }`}
-                  >
-                    {dayName(d, lang, false)}
-                  </button>
-                );
-              })}
+            <legend className="text-[14px] font-bold text-muted">{t(lang, 'marketSubtypeLabel')}</legend>
+            <div className="flex flex-wrap gap-2">
+              {martSubtypes.map((opt) => (
+                <button
+                  key={opt.value || 'default'}
+                  type="button"
+                  aria-pressed={subtype === opt.value}
+                  onClick={() => setSubtype(opt.value)}
+                  className={`min-h-[42px] rounded-control border px-3.5 text-sm font-bold transition ${
+                    subtype === opt.value
+                      ? 'border-emerald bg-savings text-emerald'
+                      : 'border-line bg-card text-ink'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </fieldset>
         )}

@@ -2,13 +2,12 @@ import { describe, it, expect } from 'vitest';
 import {
   getSchedule,
   openStatus,
-  opensToday,
   formatSchedule,
   formatOpenStatus,
   klClock,
 } from './hours';
 
-describe('market hours & pasar malam schedules', () => {
+describe('market hours & schedules', () => {
   it('parses structured schedule slots and computes open/closing-soon/closed in KL time', () => {
     const market = {
       market_type: 'pasar_basah',
@@ -51,15 +50,5 @@ describe('market hours & pasar malam schedules', () => {
     expect(mLegacy.typical).toBe(false);
     expect(formatSchedule(mLegacy, 'ms')).toContain('Sel–Ahd');
     expect(formatSchedule(mLegacy, 'en')).toContain('Tue–Sun');
-  });
-
-  it('identifies pasar malam open tonight by KL weekday', () => {
-    const wedNightMarket = getSchedule({
-      market_type: 'pasar_basah',
-      market_subtype: 'pasar_malam',
-      hours_json: { schedule: [{ days: [3], open: '17:00', close: '23:30' }] },
-    });
-    expect(opensToday(wedNightMarket, new Date('2026-12-02T14:00:00+08:00'))).toBe(true);
-    expect(opensToday(wedNightMarket, new Date('2026-12-03T14:00:00+08:00'))).toBe(false);
   });
 });

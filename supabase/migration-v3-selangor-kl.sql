@@ -1,17 +1,16 @@
 -- PasarKira v3 KL & Selangor Expansion Migration (idempotent).
--- Scope: Kuala Lumpur & Selangor ONLY.
+-- Scope: Kuala Lumpur & Selangor wet markets & marts ONLY.
 --
 -- What this migration does:
 --   1. Standardizes hours_json on existing markets (PB01-PB06, MT01) to structured
 --      schedules so BM/EN formatting and "Open now" badges work consistently.
---   2. Adds 9 KL & Selangor wet markets (PB07-PB15), 8 KL & Selangor pasar malam
---      with real weekly night schedules covering every day of the week (PM01-PM08),
---      and 1 Selangor mart benchmark (MT02).
---   3. Adds 15 everyday Malaysian pasar items & real pasar units (1 papan eggs,
+--   2. Hides any legacy pasar_malam rows so only wet markets and marts appear.
+--   3. Adds 9 KL & Selangor wet markets (PB07-PB15) and 1 Selangor mart (MT02).
+--   4. Adds 15 everyday Malaysian pasar items & real pasar units (1 papan eggs,
 --      ikat greens, 1kg oil packet, 10kg rice, tauhu, tempe, kelapa parut, sotong, etc.).
---   4. Seeds Klang Valley baseline_prices (source_month = '2026-11') for all new
---      markets and items, and backfills any pending market without baselines.
---   5. Adds an index on price_reports(user_hash, reported_at desc) for /me contributions.
+--   5. Seeds Klang Valley baseline_prices (source_month = '2026-11') for all new
+--      markets and items.
+--   6. Adds an index on price_reports(user_hash, reported_at desc) for /me contributions.
 --
 -- Safe to re-run in the Supabase SQL Editor.
 
@@ -44,7 +43,12 @@ update public.markets
 set hours_json = '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"00:00","close":"24:00"}]}'::jsonb
 where premise_code = 'PB06';
 
--- 2. Upsert KL & Selangor wet markets, pasar malam (Sun-Sat coverage), and Selangor mart.
+-- 2. Hide any legacy night-market entries.
+update public.markets
+set status = 'hidden'
+where market_subtype = 'pasar_malam';
+
+-- 3. Upsert KL & Selangor wet markets and Selangor mart benchmark.
 insert into public.markets (
   premise_code,
   name,
@@ -168,103 +172,6 @@ values
     '{"schedule":[{"days":[0,1,2,3,4,5,6],"open":"06:00","close":"13:00"}]}'::jsonb,
     'active'
   ),
-  -- KL & Selangor Pasar Malam (weekly schedules covering Mon-Sun)
-  (
-    'PM01',
-    'Pasar Malam Taman Connaught',
-    'pasar_basah',
-    'pasar_malam',
-    'Cheras, WP KL',
-    'Jalan Cerdas, Taman Connaught, 56000 Kuala Lumpur',
-    3.0812,
-    101.7376,
-    '{"schedule":[{"days":[3],"open":"17:00","close":"23:30"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PM02',
-    'Pasar Malam Jalan TAR',
-    'pasar_basah',
-    'pasar_malam',
-    'WP KL',
-    'Lorong Tuanku Abdul Rahman, 50100 Kuala Lumpur',
-    3.1536,
-    101.6967,
-    '{"schedule":[{"days":[6],"open":"17:00","close":"23:00"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PM03',
-    'Pasar Malam Bangsar',
-    'pasar_basah',
-    'pasar_malam',
-    'Bangsar, WP KL',
-    'Jalan Telawi 2, Bangsar, 59100 Kuala Lumpur',
-    3.1306,
-    101.6714,
-    '{"schedule":[{"days":[0],"open":"17:00","close":"22:00"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PM04',
-    'Pasar Malam SS2 Petaling Jaya',
-    'pasar_basah',
-    'pasar_malam',
-    'Petaling Jaya, Selangor',
-    'Jalan SS 2/61, SS 2, 47300 Petaling Jaya, Selangor',
-    3.1173,
-    101.6218,
-    '{"schedule":[{"days":[1],"open":"17:00","close":"22:30"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PM05',
-    'Pasar Malam Seksyen 17 Petaling Jaya',
-    'pasar_basah',
-    'pasar_malam',
-    'Petaling Jaya, Selangor',
-    'Jalan 17/27, Seksyen 17, 46400 Petaling Jaya, Selangor',
-    3.1287,
-    101.6352,
-    '{"schedule":[{"days":[2],"open":"17:00","close":"22:00"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PM06',
-    'Pasar Malam Setia Alam',
-    'pasar_basah',
-    'pasar_malam',
-    'Shah Alam, Selangor',
-    'Jalan Setia Prima A U13/A, Setia Alam, 40170 Shah Alam, Selangor',
-    3.1030,
-    101.4519,
-    '{"schedule":[{"days":[6],"open":"17:00","close":"23:00"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PM07',
-    'Pasar Malam Taman Sri Muda',
-    'pasar_basah',
-    'pasar_malam',
-    'Shah Alam, Selangor',
-    'Jalan Cergas 25/12, Taman Sri Muda, 40400 Shah Alam, Selangor',
-    3.0282,
-    101.5390,
-    '{"schedule":[{"days":[4],"open":"17:00","close":"22:00"}]}'::jsonb,
-    'active'
-  ),
-  (
-    'PM08',
-    'Pasar Malam Seksyen 7 Shah Alam',
-    'pasar_basah',
-    'pasar_malam',
-    'Shah Alam, Selangor',
-    'Jalan Plumbum R7/R, Seksyen 7, 40000 Shah Alam, Selangor',
-    3.0686,
-    101.4910,
-    '{"schedule":[{"days":[5],"open":"17:00","close":"22:00"}]}'::jsonb,
-    'active'
-  ),
   -- Selangor mart benchmark
   (
     'MT02',
@@ -289,7 +196,7 @@ on conflict (premise_code) do update set
   hours_json = excluded.hours_json,
   status = excluded.status;
 
--- 3. Upsert 15 everyday Malaysian pasar items & real pasar units.
+-- 4. Upsert 15 everyday Malaysian pasar items & real pasar units.
 insert into public.items (item_code, name_bm, name_en, category, unit)
 values
   ('od-telur30b', 'Telur Gred B (1 Papan)', 'Grade B Eggs (Tray)', 'ayam', '30 pcs'),
@@ -313,7 +220,7 @@ on conflict (item_code) do update set
   category = excluded.category,
   unit = excluded.unit;
 
--- 4. Seed baseline prices for all new items across all non-hidden markets,
+-- 5. Seed baseline prices for all new items across all markets,
 --    and all existing items across the new KL & Selangor markets.
 with new_item_medians (item_code, district_median_rm, source_month) as (
   values
@@ -368,14 +275,6 @@ market_multipliers (premise_code, ikan_m, ayam_m, sayur_m, kering_m) as (
     ('PB13', 0.96::numeric, 0.98::numeric, 0.94::numeric, 1.00::numeric),
     ('PB14', 1.00::numeric, 0.99::numeric, 0.97::numeric, 1.02::numeric),
     ('PB15', 0.94::numeric, 0.96::numeric, 0.91::numeric, 1.00::numeric),
-    ('PM01', 0.97::numeric, 0.98::numeric, 0.93::numeric, 1.02::numeric),
-    ('PM02', 0.98::numeric, 0.99::numeric, 0.95::numeric, 1.03::numeric),
-    ('PM03', 1.04::numeric, 1.02::numeric, 1.03::numeric, 1.05::numeric),
-    ('PM04', 0.99::numeric, 1.00::numeric, 0.96::numeric, 1.02::numeric),
-    ('PM05', 0.98::numeric, 0.99::numeric, 0.95::numeric, 1.01::numeric),
-    ('PM06', 0.95::numeric, 0.97::numeric, 0.92::numeric, 1.01::numeric),
-    ('PM07', 0.93::numeric, 0.96::numeric, 0.90::numeric, 1.00::numeric),
-    ('PM08', 0.94::numeric, 0.97::numeric, 0.91::numeric, 1.00::numeric),
     ('MT01', 1.12::numeric, 1.06::numeric, 1.10::numeric, 1.02::numeric),
     ('MT02', 1.10::numeric, 1.05::numeric, 1.08::numeric, 1.01::numeric)
 )
@@ -406,7 +305,7 @@ join public.markets m on m.premise_code = mm.premise_code
 cross join all_medians am
 on conflict (market_id, item_id) do nothing;
 
--- 5. Fast lookup of user contributions by user_hash for /me.
+-- 6. Fast lookup of user contributions by user_hash for /me.
 create index if not exists idx_reports_user_hash_time
   on public.price_reports (user_hash, reported_at desc)
   where user_hash is not null;

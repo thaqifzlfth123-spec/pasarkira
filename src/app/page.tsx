@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ShoppingBasket, MapPin, ChevronRight, Clock, Moon, Heart } from 'lucide-react';
+import { ShoppingBasket, MapPin, ChevronRight, Clock, Heart } from 'lucide-react';
 import { t, tf } from '@/lib/i18n';
 import {
   loadBasket,
@@ -13,7 +13,7 @@ import {
 import { useMeta } from '@/lib/use-meta';
 import { useUserPosition } from '@/lib/use-user-position';
 import { loadFavourites, subscribeFavourites } from '@/lib/favourites';
-import { dayName, formatSchedule, getSchedule, klClock, opensToday } from '@/lib/hours';
+import { formatSchedule, getSchedule } from '@/lib/hours';
 import { BottomNav } from '@/components/BottomNav';
 import { MarketImage } from '@/components/MarketImage';
 import { WazeLink } from '@/components/WazeLink';
@@ -43,13 +43,12 @@ interface MarketRow {
 }
 
 function marketTypeBadge(m: MarketRow, lang: Lang): string {
-  if (m.market_subtype === 'pasar_malam') return t(lang, 'typePasarMalam');
   return t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet');
 }
 
 /**
  * Homepage dashboard (design doc §02): hero + two actions, savings verdict,
- * favourite shortcuts, night markets tonight, and nearby KL & Selangor markets.
+ * favourite shortcuts, and nearby KL & Selangor markets.
  */
 export default function Home() {
   const [lang, setLang] = useState<Lang>('ms');
@@ -59,14 +58,12 @@ export default function Home() {
   const [basketLoaded, setBasketLoaded] = useState(false);
   const [compare, setCompare] = useState<CompareResponse | null>(null);
   const [favourites, setFavourites] = useState<string[]>([]);
-  const [todayDay, setTodayDay] = useState<number | null>(null);
   const { pos: userPos, label: areaLabel, outOfArea } = useUserPosition();
   const { meta, items } = useMeta();
 
   useEffect(() => {
     setLang(loadLang());
     setFavourites(loadFavourites());
-    setTodayDay(klClock().day);
     const unsubLang = subscribeLang(setLang);
     const unsubFav = subscribeFavourites(setFavourites);
     fetch('/api/markets')
@@ -140,14 +137,6 @@ export default function Home() {
         .filter((m): m is (typeof nearby)[number] => Boolean(m)),
     [favourites, nearby],
   );
-
-  const tonightNightMarkets = useMemo(() => {
-    if (todayDay == null) return [];
-    const now = new Date();
-    return nearby.filter(
-      (m) => m.market_subtype === 'pasar_malam' && opensToday(getSchedule(m), now),
-    );
-  }, [nearby, todayDay]);
 
   const locationHeader = areaLabel ?? t(lang, 'klSelangor');
 
@@ -412,63 +401,6 @@ export default function Home() {
           </div>
         )}
       </section>
-
-      {/* Pasar Malam schedule: night markets open tonight in KL & Selangor */}
-      {marketsLoaded && (
-        <section>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-xl font-bold lg:text-2xl">
-              <Moon size={18} className="text-[#6D28D9]" aria-hidden="true" />
-              <span>{t(lang, 'tonightTitle')}</span>
-              {todayDay != null && (
-                <span className="rounded-badge bg-[#EDE9FE] px-2 py-0.5 text-xs font-bold text-[#6D28D9]">
-                  {dayName(todayDay, lang)}
-                </span>
-              )}
-            </h3>
-            <Link
-              href="/map?filter=pasar_malam"
-              className="flex items-center gap-1 text-sm font-bold text-emerald hover:underline"
-            >
-              {t(lang, 'homeViewAll')}
-              <ChevronRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-          {tonightNightMarkets.length === 0 ? (
-            <p className="rounded-card border border-line bg-card p-4 text-sm font-medium text-muted">
-              {t(lang, 'tonightEmpty')}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {tonightNightMarkets.slice(0, 3).map((m) => (
-                <article
-                  key={m.id}
-                  className="flex flex-col justify-between gap-2 rounded-card border border-line bg-card p-4 shadow-sm"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <Link href={`/market/${m.id}`} className="min-w-0 flex-1">
-                      <p className="text-base font-bold leading-snug hover:text-emerald">{m.name}</p>
-                      <p className="mt-0.5 text-xs font-medium text-muted">
-                        {m.district}
-                        {m.km != null ? ` · ${m.km.toFixed(1)} ${t(lang, 'distanceKm')}` : ''}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1 text-xs font-medium text-muted">
-                        <Clock size={12} aria-hidden="true" className="shrink-0" />
-                        <span>{formatSchedule(getSchedule(m), lang)}</span>
-                      </p>
-                    </Link>
-                    <FavouriteButton marketId={m.id} lang={lang} />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <OpenBadge market={m} lang={lang} compact />
-                    <WazeLink market={m} lang={lang} variant="compact" />
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
 
       <footer className="mt-2 border-t border-line/60 pt-4 text-center text-sm font-medium text-muted lg:hidden">
         {t(lang, 'appTitle')} · {t(lang, 'klSelangor')} · OpenDOSM

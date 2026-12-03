@@ -73,7 +73,9 @@ export async function GET(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: (e as Error).message }, { status: 400 });
     }
 
-    const markets = (await getMarkets()).filter((m) => m.status !== 'hidden');
+    const markets = (await getMarkets()).filter(
+      (m) => m.status !== 'hidden' && m.market_subtype !== 'pasar_malam',
+    );
     const [allItems, baselines, liveReports] = await Promise.all([
       getItems(),
       getBaselines(markets.map((m) => m.id)),

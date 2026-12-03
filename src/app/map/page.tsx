@@ -41,10 +41,9 @@ type MarketPin = SearchableMarket & {
   basket_total_rm?: number;
 };
 
-type MapFilter = 'all' | 'pasar_basah' | 'pasar_malam' | 'mart';
+type MapFilter = 'all' | 'pasar_basah' | 'mart';
 
 function marketTypeTag(m: MarketPin, lang: Lang): string {
-  if (m.market_subtype === 'pasar_malam') return t(lang, 'typePasarMalam');
   return t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet');
 }
 
@@ -66,7 +65,7 @@ function MapScreen() {
 
   useEffect(() => {
     const f = searchParams.get('filter');
-    if (f === 'pasar_basah' || f === 'pasar_malam' || f === 'mart') {
+    if (f === 'pasar_basah' || f === 'mart') {
       setFilter(f);
     }
   }, [searchParams]);
@@ -139,9 +138,8 @@ function MapScreen() {
     const searched = filterMarkets(markets, query);
     return searched
       .filter((m) => {
-        if (filter === 'pasar_malam') return m.market_subtype === 'pasar_malam';
         if (filter === 'pasar_basah') {
-          return m.market_type === 'pasar_basah' && m.market_subtype !== 'pasar_malam';
+          return m.market_type === 'pasar_basah';
         }
         if (filter === 'mart') {
           const group = m.market_subtype ?? m.market_type;
@@ -183,7 +181,6 @@ function MapScreen() {
     [
       ['all', 'allLabel'],
       ['pasar_basah', 'filterPasarBasah'],
-      ['pasar_malam', 'filterPasarMalam'],
       ['mart', 'filterMart'],
     ] as const
   ).map(([value, key]) => ({ value, key }));

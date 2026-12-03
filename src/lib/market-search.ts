@@ -17,11 +17,9 @@ export function filterMarkets<T extends SearchableMarket>(markets: T[], query: s
   if (!q) return markets;
   return markets.filter((m) => {
     const typeAliases =
-      m.market_subtype === 'pasar_malam'
-        ? 'pasar malam night market'
-        : m.market_type === 'mart'
-          ? 'mart supermarket hypermarket'
-          : 'pasar basah wet market';
+      m.market_type === 'mart'
+        ? 'mart supermarket hypermarket'
+        : 'pasar basah wet market';
     const haystack = [
       m.name,
       m.address,

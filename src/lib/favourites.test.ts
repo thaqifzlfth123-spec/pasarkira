@@ -31,12 +31,12 @@ describe('contributions store', () => {
     });
     recordContribution({
       kind: 'market',
-      marketName: 'Pasar Malam SS2',
+      marketName: 'Pasar Pagi SS2',
       status: 'pending',
     });
     const list = loadContributions();
     expect(list).toHaveLength(2);
-    expect(list[0].marketName).toBe('Pasar Malam SS2');
+    expect(list[0].marketName).toBe('Pasar Pagi SS2');
     expect(list[1].priceRm).toBe(12);
   });
 });

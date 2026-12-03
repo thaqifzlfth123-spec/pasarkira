@@ -42,11 +42,12 @@ beforeEach(() => {
 });
 
 describe('GET /api/markets', () => {
-  it('returns active and pending markets while excluding hidden ones', async () => {
+  it('returns active and pending wet markets/marts while excluding hidden and pasar_malam', async () => {
     vi.mocked(getMarkets).mockResolvedValueOnce([
       ...seeded,
-      { id: 'm3', premise_code: 'PM01', name: 'Pasar Malam Test', market_type: 'pasar_basah', district: 'WP KL', address: '', lat: 3.14, lng: 101.7, hours_json: {}, status: 'pending', market_subtype: 'pasar_malam', confirm_count: 0 },
+      { id: 'm3', premise_code: 'PB99', name: 'Pasar Pagi Baru', market_type: 'pasar_basah', district: 'WP KL', address: '', lat: 3.14, lng: 101.7, hours_json: {}, status: 'pending', market_subtype: null, confirm_count: 0 },
       { id: 'm4', premise_code: 'HD01', name: 'Hidden Market', market_type: 'pasar_basah', district: 'WP KL', address: '', lat: 3.14, lng: 101.7, hours_json: {}, status: 'hidden', market_subtype: null, confirm_count: 0 },
+      { id: 'm5', premise_code: 'PM01', name: 'Old Night Market', market_type: 'pasar_basah', district: 'WP KL', address: '', lat: 3.14, lng: 101.7, hours_json: {}, status: 'active', market_subtype: 'pasar_malam', confirm_count: 0 },
     ]);
     const res = await GET();
     expect(res.status).toBe(200);
@@ -56,20 +57,21 @@ describe('GET /api/markets', () => {
     expect(body.markets[0].lat).toBe(3.1528);
     expect(body.markets.some((m: { id: string }) => m.id === 'm3')).toBe(true);
     expect(body.markets.some((m: { id: string }) => m.id === 'm4')).toBe(false);
+    expect(body.markets.some((m: { id: string }) => m.id === 'm5')).toBe(false);
   });
 });
 
 describe('POST /api/markets (add your market)', () => {
   it('inserts a valid new market as pending', async () => {
     const res = await POST(req({
-      name: 'Pasar Malam Taman Kota',
+      name: 'Pasar Pagi Taman Kota',
       market_type: 'pasar_basah',
-      market_subtype: 'pasar_malam',
+      market_subtype: null,
       lat: 3.10,
       lng: 101.75,
       district: 'WP KL',
       address: 'Jalan 1',
-      hours_json: { sat: '18:00-23:00' },
+      hours_json: { daily: '06:00-12:00' },
     }));
     expect(res.status).toBe(201);
     const body = await res.json();

@@ -24,7 +24,6 @@ import type { ItemCategory, Lang } from '@/lib/types';
 const TYPE_LABELS: Record<string, { ms: string; en: string }> = {
   pasar_basah: { ms: 'Pasar basah', en: 'Wet market' },
   mart: { ms: 'Mart', en: 'Mart' },
-  pasar_malam: { ms: 'Pasar malam', en: 'Night market' },
   hypermarket: { ms: 'Hypermarket', en: 'Hypermarket' },
   supermarket: { ms: 'Supermarket', en: 'Supermarket' },
   mini_mart: { ms: 'Speedmart', en: 'Speedmart' },

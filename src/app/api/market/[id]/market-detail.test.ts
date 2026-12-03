@@ -13,7 +13,7 @@ import type { BaselinePrice, Item, Market } from '@/lib/types';
 
 const markets: Market[] = [
   { id: 'm1', premise_code: 'PB01', name: 'Pasar Chow Kit', market_type: 'pasar_basah', district: 'WP KL', address: 'Jalan Raja Laut', lat: 3.1528, lng: 101.6893, hours_json: {}, status: 'active', market_subtype: null, confirm_count: 0 },
-  { id: 'm2', premise_code: 'PM01', name: 'Pasar Malam Test', market_type: 'pasar_basah', district: 'WP KL', address: '', lat: 3.14, lng: 101.7, hours_json: {}, status: 'pending', market_subtype: 'pasar_malam', confirm_count: 0 },
+  { id: 'm2', premise_code: 'PB99', name: 'Pasar Pagi Baru', market_type: 'pasar_basah', district: 'WP KL', address: '', lat: 3.14, lng: 101.7, hours_json: {}, status: 'pending', market_subtype: null, confirm_count: 0 },
 ];
 
 const items: Item[] = [

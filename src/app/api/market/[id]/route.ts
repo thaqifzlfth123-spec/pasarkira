@@ -46,7 +46,9 @@ export async function GET(
   try {
     const { id } = await context.params;
     const markets = await getMarkets();
-    const market = markets.find((m) => m.id === id && m.status !== 'hidden');
+    const market = markets.find(
+      (m) => m.id === id && m.status !== 'hidden' && m.market_subtype !== 'pasar_malam',
+    );
     if (!market) {
       return NextResponse.json({ error: 'market_not_found' }, { status: 404 });
     }

@@ -6,7 +6,7 @@ import type { Lang } from './types';
  * Preferred DB shape (markets.hours_json):
  *   { "schedule": [ { "days": [2,3,4,5,6,0], "open": "06:00", "close": "12:00" } ] }
  * days: 0 = Sunday ... 6 = Saturday. close may be "24:00", or earlier than
- * open for overnight markets (e.g. pasar malam 18:00 - 01:00).
+ * open for overnight markets.
  *
  * Legacy shapes ({ "daily": "6:00 AM - 7:00 PM" }, { "tue_sun": "..." },
  * { "daily": "Open 24 hours" }) are still parsed so older rows keep working.
@@ -86,7 +86,6 @@ function parseLegacyRange(raw: string): { open: string; close: string } | null {
 
 function typicalFor(m: HoursSubject): MarketSchedule {
   const key = m.market_subtype ?? m.market_type;
-  if (key === 'pasar_malam') return { typical: true, slots: [{ days: ALL_DAYS, open: '17:00', close: '22:00' }] };
   if (key === 'mart' || key === 'hypermarket' || key === 'supermarket' || key === 'mini_mart') {
     return { typical: true, slots: [{ days: ALL_DAYS, open: '08:00', close: '22:00' }] };
   }
@@ -187,12 +186,6 @@ export function openStatus(schedule: MarketSchedule, now: Date = new Date()): Op
     opensInDays: best?.inDays,
     opensDay: best?.day,
   };
-}
-
-/** True when the market has a slot on today's KL date (used for "pasar malam tonight"). */
-export function opensToday(schedule: MarketSchedule, now: Date = new Date()): boolean {
-  const { day } = klClock(now);
-  return schedule.slots.some((s) => s.days.includes(day));
 }
 
 const DAY_SHORT: Record<Lang, string[]> = {
