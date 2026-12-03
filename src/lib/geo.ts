@@ -39,3 +39,33 @@ export function marketsWithin<T extends GeoPoint & { id: string }>(
 export function isNearDuplicate(candidate: GeoPoint, existing: GeoPoint[]): boolean {
   return existing.some((m) => haversineKm(candidate, m) <= 0.05);
 }
+
+export interface WazeMarketTarget {
+  lat?: number | null;
+  lng?: number | null;
+  name?: string | null;
+  address?: string | null;
+  district?: string | null;
+}
+
+/**
+ * Deep link to navigate to a market in Waze.
+ * Uses exact coordinates (`ll=lat,lng`) when finite lat/lng exist,
+ * otherwise falls back to a text query from name, address, and district.
+ */
+export function wazeUrl(market: WazeMarketTarget): string | null {
+  if (
+    typeof market.lat === 'number' &&
+    typeof market.lng === 'number' &&
+    Number.isFinite(market.lat) &&
+    Number.isFinite(market.lng)
+  ) {
+    return `https://waze.com/ul?ll=${market.lat},${market.lng}&navigate=yes`;
+  }
+  const query = [market.name, market.address, market.district]
+    .map((s) => s?.trim())
+    .filter((s): s is string => Boolean(s))
+    .join(', ');
+  if (!query) return null;
+  return `https://waze.com/ul?q=${encodeURIComponent(query)}&navigate=yes`;
+}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" fill="none">
+  <rect width="320" height="180" fill="#1E293B"/>
+  <circle cx="268" cy="34" r="16" fill="#FDE68A"/>
+  <circle cx="275" cy="30" r="14" fill="#1E293B"/>
+  <circle cx="52" cy="30" r="2.5" fill="#FDE68A"/>
+  <circle cx="96" cy="22" r="2" fill="#FDE68A"/>
+  <circle cx="210" cy="26" r="2" fill="#FDE68A"/>
+  <path d="M0 148h320v32H0z" fill="#334155"/>
+  <path d="M24 148h272" stroke="#0F172A" stroke-width="3" stroke-linecap="round"/>
+  <!-- Festive night market string bulbs -->
+  <path d="M40 44Q160 66 280 44" stroke="#F8FAFC" stroke-width="2" fill="none"/>
+  <circle cx="76" cy="50" r="5" fill="#FBBF24"/>
+  <circle cx="118" cy="54" r="5" fill="#FB923C"/>
+  <circle cx="160" cy="56" r="5" fill="#FDE047"/>
+  <circle cx="202" cy="54" r="5" fill="#FB923C"/>
+  <circle cx="244" cy="50" r="5" fill="#FBBF24"/>
+  <!-- Twin night market tents -->
+  <path d="M56 88 108 64 160 88H56Z" fill="#E58A39" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M160 88 212 64 264 88H160Z" fill="#17633D" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M68 88v60m80-60v60m24-60v60m80-60v60" stroke="#F8FAFC" stroke-width="2.5"/>
+  <!-- Glowing warm stall counters -->
+  <rect x="68" y="114" width="80" height="34" rx="4" fill="#FEF3C7" stroke="#0F172A" stroke-width="2.5"/>
+  <rect x="172" y="114" width="80" height="34" rx="4" fill="#DCEFE1" stroke="#0F172A" stroke-width="2.5"/>
+  <circle cx="108" cy="100" r="6" fill="#FDE047"/>
+  <circle cx="212" cy="100" r="6" fill="#FDE047"/>
+</svg>

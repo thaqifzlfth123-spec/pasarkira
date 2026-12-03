@@ -29,6 +29,7 @@ describe('GET /api/meta', () => {
     expect(body.markets).toEqual([
       {
         id: 'uuid-m1',
+        premise_code: 'PB01',
         name: 'Pasar A',
         market_type: 'pasar_basah',
         market_subtype: null,

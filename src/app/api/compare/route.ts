@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getMarkets, getItems, getBaselines, getLatestLiveReports } from '@/lib/db';
 import { resolveEffectivePrice, spikeShield, basketTotal, spotlightDelta } from '@/lib/pricing';
+import type { MarketSubtype } from '@/lib/types';
 
 export interface CompareItem {
   item_id: string;
@@ -14,8 +15,14 @@ export interface CompareItem {
 
 export interface CompareMarket {
   id: string;
+  premise_code: string;
   name: string;
   market_type: 'pasar_basah' | 'mart';
+  market_subtype: MarketSubtype;
+  lat: number | null;
+  lng: number | null;
+  address: string;
+  district: string;
   basket_total_rm: number;
   estimated_count: number;
   items: CompareItem[];
@@ -95,8 +102,14 @@ export async function GET(request: Request): Promise<NextResponse> {
       }>;
       return {
         id: market.id,
+        premise_code: market.premise_code,
         name: market.name,
         market_type: market.market_type,
+        market_subtype: market.market_subtype ?? null,
+        lat: market.lat ?? null,
+        lng: market.lng ?? null,
+        address: market.address ?? '',
+        district: market.district ?? '',
         basket_total_rm: basketTotal(priced),
         estimated_count: items.filter((i) => i.badge === 'estimated').length,
         items,

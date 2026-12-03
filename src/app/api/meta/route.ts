@@ -12,6 +12,7 @@ export async function GET(): Promise<NextResponse> {
     return NextResponse.json({
       markets: markets.map((m) => ({
         id: m.id,
+        premise_code: m.premise_code,
         name: m.name,
         market_type: m.market_type,
         market_subtype: m.market_subtype ?? null,

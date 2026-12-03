@@ -2,10 +2,20 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { CATALOG_BY_CODE } from '@/lib/catalog';
-import type { Item, Lang, Market } from '@/lib/types';
+import type { Item, Lang, Market, MarketSubtype } from '@/lib/types';
 
 export interface MetaState {
-  markets: Array<{ id: string; name: string; market_type: string }>;
+  markets: Array<{
+    id: string;
+    premise_code?: string;
+    name: string;
+    market_type: string;
+    market_subtype?: MarketSubtype;
+    lat?: number | null;
+    lng?: number | null;
+    address?: string;
+    district?: string;
+  }>;
   items: Item[];
 }
 
