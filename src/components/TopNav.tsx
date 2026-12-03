@@ -4,15 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, Scale, MapPin, Camera, User } from 'lucide-react';
 import { t } from '@/lib/i18n';
-import { loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
+import { loadLang, subscribeLang } from '@/lib/basket-store';
 import type { Lang } from '@/lib/types';
 import { useEffect, useState } from 'react';
-import { LanguageToggle } from './LanguageToggle';
-import { TextScaleToggle } from './TextScaleToggle';
 
 /**
  * Shared navigation (design doc §05):
- * - Laptop: sticky top navbar with links and a 1-tap BM | EN toggle.
+ * - Laptop: sticky top navbar with links. Language and text size live in Settings.
  * - Phone: fixed bottom navbar (see BottomNav.tsx); this bar is lg+ only.
  */
 const TABS = [
@@ -64,16 +62,6 @@ export function TopNav() {
               );
             })}
           </ul>
-        </div>
-        <div className="flex items-center gap-2">
-          <TextScaleToggle lang={lang} />
-          <LanguageToggle
-            lang={lang}
-            onToggle={(next) => {
-              setLang(next);
-              saveLang(next);
-            }}
-          />
         </div>
       </div>
     </nav>

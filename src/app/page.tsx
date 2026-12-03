@@ -20,6 +20,9 @@ import { TextScaleToggle } from '@/components/TextScaleToggle';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from './api/compare/route';
 import { haversineKm } from '@/lib/geo';
+import { loadLocation } from '@/lib/location-store';
+import { findArea } from '@/lib/areas';
+import { LocationPicker } from '@/components/LocationPicker';
 
 const KL_CENTRE = { lat: 3.139, lng: 101.6869 };
 const MAX_DISTANCE_KM = 30;
@@ -68,13 +71,19 @@ export default function Home() {
   }, []);
 
   // Use the browser's location; fall back to KL centre if permission is denied.
-  useEffect(() => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (p) => setUserPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => setUserPos(KL_CENTRE),
-    );
-  }, []);
+useEffect(() => {
+  const setting = loadLocation();
+  if (setting.mode === 'manual') {
+    const area = findArea(setting.areaId);
+    if (area) setUserPos({ lat: area.lat, lng: area.lng });
+    return;
+  }
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    (p) => setUserPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
+    () => setUserPos(KL_CENTRE),
+  );
+}, []);
 
   // Bootstrap the same 6-staple starter basket as /compare on first visit.
   useEffect(() => {
