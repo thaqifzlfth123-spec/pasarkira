@@ -9,6 +9,8 @@ interface ReportBody {
   item_id?: unknown;
   price_rm?: unknown;
   source_type?: unknown;
+  user_hash?: unknown;
+  client_hash?: unknown;
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -53,12 +55,19 @@ export async function POST(request: Request): Promise<NextResponse> {
     const guard = guardReport(price_rm, districtBase.district_median_rm);
     const status = guard === 'accept' ? 'live' : 'needs_check';
 
+    const userHashRaw = typeof body.user_hash === 'string'
+      ? body.user_hash.trim()
+      : typeof body.client_hash === 'string'
+        ? body.client_hash.trim()
+        : '';
+
     const inserted = await insertPriceReport({
       market_id,
       item_id,
       price_rm: Math.round(price_rm * 100) / 100,
       source_type: source_type as 'still_same' | 'tap' | 'ai_snap',
       status,
+      ...(userHashRaw ? { user_hash: userHashRaw } : {}),
     });
 
     // Immediate verdict: the reported price vs the other markets' current

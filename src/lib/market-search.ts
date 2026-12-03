@@ -9,14 +9,25 @@ export type SearchableMarket = Pick<
 };
 
 /**
- * Case-insensitive search over market name, address, and type strings.
+ * Case-insensitive search over market name, address, district, and type strings.
  * Empty query returns everything.
  */
-export function filterMarkets(markets: SearchableMarket[], query: string): SearchableMarket[] {
+export function filterMarkets<T extends SearchableMarket>(markets: T[], query: string): T[] {
   const q = query.trim().toLowerCase();
   if (!q) return markets;
   return markets.filter((m) => {
-    const haystack = [m.name, m.address, m.market_type, m.market_subtype ?? '']
+    const typeAliases =
+      m.market_type === 'mart'
+        ? 'mart supermarket hypermarket'
+        : 'pasar basah wet market';
+    const haystack = [
+      m.name,
+      m.address,
+      m.district ?? '',
+      m.market_type,
+      m.market_subtype ?? '',
+      typeAliases,
+    ]
       .join(' ')
       .toLowerCase();
     return haystack.includes(q);

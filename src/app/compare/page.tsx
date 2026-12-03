@@ -1,31 +1,31 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ShoppingBasket } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import {
   DEFAULT_BASKET_CODES,
   loadBasket,
   saveBasket,
   loadLang,
-  saveLang,
   subscribeLang,
   type BasketEntry,
 } from '@/lib/basket-store';
 import { formatItemUnit } from '@/lib/catalog';
 import { useMeta } from '@/lib/use-meta';
+import { useUserPosition } from '@/lib/use-user-position';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from '../api/compare/route';
 import { BasketPicker } from '@/components/BasketPicker';
 import { MarketCompare } from '@/components/MarketCompare';
-import { LanguageToggle } from '@/components/LanguageToggle';
-import { TextScaleToggle } from '@/components/TextScaleToggle';
+import { LoadingCard, Spinner } from '@/components/LoadingState';
 import { BottomNav } from '@/components/BottomNav';
 
 /**
- * Basket + market comparison (design doc §03): on laptops the editable
- * basket sits left and comparison results right (lg:grid-cols-12 5/7);
- * on phones the sections stack. Keeps previous results visible while
- * refreshing so editing quantities never causes a layout flash.
+ * Basket + market comparison (design doc §03):
+ * Starts empty on first visit so shoppers pick their own items first
+ * (with an optional 1-tap starter-basket shortcut). Debounces rapid +/- taps.
  */
 export default function ComparePage() {
   const [lang, setLang] = useState<Lang>('ms');
@@ -34,13 +34,14 @@ export default function ComparePage() {
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
   const { meta, idByCode, items, error: metaError } = useMeta();
+  const { label: areaLabel } = useUserPosition();
 
   useEffect(() => {
     setLang(loadLang());
     return subscribeLang(setLang);
   }, []);
 
-  // Bootstrap default 6 staples on first visit once meta resolves item ids.
+  // Load saved basket if the shopper already picked items; otherwise start empty.
   const [basketLoaded, setBasketLoaded] = useState(false);
   useEffect(() => {
     if (!meta || basketLoaded) return;
@@ -48,16 +49,8 @@ export default function ComparePage() {
     const stored = loadBasket().filter((b) => items.some((i) => i.id === b.item_id));
     if (stored.length > 0) {
       setBasket(stored);
-    } else {
-      const defaults = DEFAULT_BASKET_CODES.map((c) => idByCode[c])
-        .filter(Boolean)
-        .map((id) => ({ item_id: id as string, qty: 1 }));
-      if (defaults.length > 0) {
-        setBasket(defaults);
-        saveBasket(defaults);
-      }
     }
-  }, [meta, idByCode, items, basketLoaded]);
+  }, [meta, items, basketLoaded]);
 
   useEffect(() => {
     if (!meta || basket.length === 0) {
@@ -70,22 +63,31 @@ export default function ComparePage() {
     const itemsQ = basket.map((b) => `${b.item_id}:${b.qty}`).join(',');
     setLoading(true);
     setFetchError(false);
-    fetch(`/api/compare?items=${encodeURIComponent(itemsQ)}`, { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error('compare failed');
-        return res.json() as Promise<CompareResponse>;
-      })
-      .then((next) => {
-        setData(next);
-        setLoading(false);
-      })
-      .catch((e) => {
-        if (e.name !== 'AbortError') {
-          setFetchError(true);
+
+    const delay = data ? 220 : 0;
+    const timer = setTimeout(() => {
+      fetch(`/api/compare?items=${encodeURIComponent(itemsQ)}`, { signal: controller.signal })
+        .then(async (res) => {
+          if (!res.ok) throw new Error('compare failed');
+          return res.json() as Promise<CompareResponse>;
+        })
+        .then((next) => {
+          setData(next);
           setLoading(false);
-        }
-      });
-    return () => controller.abort();
+        })
+        .catch((e) => {
+          if (e.name !== 'AbortError') {
+            setFetchError(true);
+            setLoading(false);
+          }
+        });
+    }, delay);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [basket, meta]);
 
   const onBasketChange = useCallback((next: BasketEntry[]) => {
@@ -93,10 +95,15 @@ export default function ComparePage() {
     saveBasket(next);
   }, []);
 
-  const onLangToggle = useCallback((next: Lang) => {
-    setLang(next);
-    saveLang(next);
-  }, []);
+  const onFillStarter = useCallback(() => {
+    const defaults = DEFAULT_BASKET_CODES.map((c) => idByCode[c])
+      .filter(Boolean)
+      .map((id) => ({ item_id: id as string, qty: 1 }));
+    if (defaults.length > 0) {
+      setBasket(defaults);
+      saveBasket(defaults);
+    }
+  }, [idByCode]);
 
   const shareText = (() => {
     if (!data) return '';
@@ -105,7 +112,8 @@ export default function ComparePage() {
     const lines = data.items_meta.map((i) => {
       const row = winner.items.find((x) => x.item_id === i.id);
       const price = row?.price_rm != null ? `RM ${(row.price_rm * row.qty).toFixed(2)}` : '-';
-      return `- ${lang === 'ms' ? i.name_bm : i.name_en} (${formatItemUnit(i)}) ${price}`;
+      const qtyTag = row && row.qty > 1 ? ` ×${row.qty}` : '';
+      return `- ${lang === 'ms' ? i.name_bm : i.name_en} (${formatItemUnit(i, lang)})${qtyTag} ${price}`;
     });
     return `PasarKira: ${winner.name} RM ${winner.basket_total_rm.toFixed(2)}\n${lines.join('\n')}`;
   })();
@@ -124,26 +132,22 @@ export default function ComparePage() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Pagi Pasar mobile header (TopNav covers lg+) */}
+      {/* Pagi Pasar mobile header (TopNav covers lg+; language & text size live in Settings) */}
       <header className="flex items-center justify-between gap-2 lg:hidden">
         <div>
-          <span className="optical-kicker block text-[11px] font-bold uppercase text-muted">
-            {t(lang, 'homeLocation')}
-          </span>
+          <Link href="/settings" className="optical-kicker block text-[11px] font-bold uppercase text-muted hover:text-emerald">
+            {areaLabel ?? t(lang, 'klSelangor')}
+          </Link>
           <h1 className="optical-title text-xl font-extrabold leading-tight text-emerald">
             {t(lang, 'appTitle')}
           </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <TextScaleToggle lang={lang} />
-          <LanguageToggle lang={lang} onToggle={onLangToggle} />
         </div>
       </header>
 
       {/* Pagi Pasar hero verdict card: winning market, total & savings at a glance */}
       {heroBest && (
         <section
-          className={`hero-emerald rounded-card p-5 text-white sm:p-6 ${
+          className={`hero-emerald pk-fade-in rounded-card p-5 text-white sm:p-6 ${
             loading ? 'opacity-75 transition-opacity' : 'transition-opacity'
           }`}
         >
@@ -188,9 +192,7 @@ export default function ComparePage() {
         <section className="lg:col-span-5">
           <div aria-live="polite">
             {metaPending && (
-              <p className="mb-3 text-base font-medium text-muted" role="status">
-                {t(lang, 'loadingPrices')}
-              </p>
+              <LoadingCard lang={lang} label={t(lang, 'loadingPrices')} className="mb-3" />
             )}
             {(metaError || fetchError) && (
               <div className="mb-3 rounded-card border border-line bg-card p-4" role="alert">
@@ -204,29 +206,43 @@ export default function ComparePage() {
                 </button>
               </div>
             )}
-            {meta && !metaPending && basket.length === 0 && (
-              <p className="mb-3 text-base font-medium text-muted">{t(lang, 'emptyBasket')}</p>
-            )}
           </div>
 
           {meta && (
-            <BasketPicker lang={lang} basket={basket} allItems={items} onChange={onBasketChange} />
+            <BasketPicker
+              lang={lang}
+              basket={basket}
+              allItems={items}
+              onChange={onBasketChange}
+              onFillStarter={onFillStarter}
+            />
           )}
         </section>
 
-        {/* Right: savings + ranked comparison (kept mounted while refreshing to avoid CLS) */}
+        {/* Right: empty prompt, loader, or ranked comparison */}
         <section className="lg:col-span-7">
-          {loading && !data && (
-            <div className="rounded-card border border-line bg-card p-6 shadow-sm" role="status">
-              <p className="text-base font-medium text-muted">{t(lang, 'loadingPrices')}</p>
+          {meta && basket.length === 0 && !loading && (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-line bg-card p-8 text-center shadow-sm">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-savings text-emerald">
+                <ShoppingBasket size={24} aria-hidden="true" />
+              </div>
+              <h2 className="text-lg font-extrabold text-ink">{t(lang, 'compareTitle')}</h2>
+              <p className="max-w-sm text-sm font-medium text-muted">
+                {t(lang, 'emptyCompareHint')}
+              </p>
             </div>
           )}
 
+          {loading && !data && (
+            <LoadingCard lang={lang} label={t(lang, 'loadingPrices')} />
+          )}
+
           {data && (
-            <div className={loading ? 'opacity-65 transition-opacity' : 'transition-opacity'}>
+            <div className={loading ? 'opacity-65 transition-opacity' : 'pk-fade-in transition-opacity'}>
               {loading && (
-                <p className="mb-2 text-sm font-semibold text-emerald" role="status">
-                  {t(lang, 'refreshingPrices')}
+                <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-emerald" role="status">
+                  <Spinner size={16} />
+                  <span>{t(lang, 'refreshingPrices')}</span>
                 </p>
               )}
               <MarketCompare
@@ -245,12 +261,12 @@ export default function ComparePage() {
                 >
                   {t(lang, 'shareWhatsapp')}
                 </a>
-                <a
+                <Link
                   href="/update"
                   className="flex h-12 flex-1 items-center justify-center rounded-control border border-terracotta bg-card px-3 text-center text-sm font-bold text-terracotta hover:bg-terracotta-tint sm:text-base"
                 >
                   {t(lang, 'updatePrice')}
-                </a>
+                </Link>
               </div>
             </div>
           )}
@@ -258,7 +274,7 @@ export default function ComparePage() {
       </div>
 
       <footer className="hidden border-t border-line/60 pt-4 text-center text-sm font-medium text-muted lg:block">
-        {t(lang, 'appTitle')} · OpenDOSM
+        {t(lang, 'appTitle')} · {t(lang, 'klSelangor')} · OpenDOSM
       </footer>
       <BottomNav lang={lang} />
     </div>

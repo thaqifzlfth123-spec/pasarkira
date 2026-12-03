@@ -31,7 +31,7 @@ export function MarketItemPicker({ lang, markets, items, marketId, itemId, onMar
               id="picker-market"
               value={marketId}
               onChange={(e) => onMarketChange(e.target.value)}
-              className="h-12 w-full appearance-none rounded-control border border-line bg-card pl-3 pr-10 text-[16px] text-ink"
+              className="min-h-[48px] w-full appearance-none rounded-control border border-line bg-card py-2.5 pl-3 pr-10 text-[16px] leading-normal text-ink"
               style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
             >
               {markets.map((m) => (
@@ -56,12 +56,12 @@ export function MarketItemPicker({ lang, markets, items, marketId, itemId, onMar
               id="picker-item"
               value={itemId}
               onChange={(e) => onItemChange(e.target.value)}
-              className="h-12 w-full appearance-none rounded-control border border-line bg-card pl-3 pr-10 text-[16px] text-ink"
+              className="min-h-[48px] w-full appearance-none rounded-control border border-line bg-card py-2.5 pl-3 pr-10 text-[16px] leading-normal text-ink"
               style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
             >
               {items.map((i) => (
                 <option key={i.id} value={i.id}>
-                  {lang === 'ms' ? i.name_bm : i.name_en} ({formatItemUnit(i)})
+                  {lang === 'ms' ? i.name_bm : i.name_en} ({formatItemUnit(i, lang)})
                 </option>
               ))}
             </select>
@@ -77,7 +77,7 @@ export function MarketItemPicker({ lang, markets, items, marketId, itemId, onMar
             <ItemIcon item={item} />
             <span className="truncate">
               {lang === 'ms' ? item.name_bm : item.name_en}{' '}
-              <span className="text-[14px] font-medium text-muted">({formatItemUnit(item)})</span>
+              <span className="text-[14px] font-medium text-muted">({formatItemUnit(item, lang)})</span>
             </span>
           </p>
         )}

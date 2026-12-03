@@ -18,7 +18,7 @@ export interface Market {
   address: string;
   lat: number | null;
   lng: number | null;
-  hours_json: Record<string, string>;
+  hours_json: Record<string, unknown>;
   status: MarketStatus;
   market_subtype: MarketSubtype;
   confirm_count: number;
@@ -51,6 +51,7 @@ export interface PriceReport {
   status: ReportStatus;
   flag_count: number;
   reported_at: string;
+  user_hash?: string | null;
 }
 
 export interface PriceFlag {

@@ -2,30 +2,54 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ChevronDown, MapPin } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { t } from '@/lib/i18n';
-import { loadLang } from '@/lib/basket-store';
+import { loadLang, subscribeLang } from '@/lib/basket-store';
+import { AREAS } from '@/lib/areas';
+import { clientHash } from '@/lib/client-hash';
+import { recordContribution } from '@/lib/contributions';
+import { isInServiceArea, KL_CENTRE } from '@/lib/region';
 import type { Lang } from '@/lib/types';
-
-const KL_DEFAULT = { lat: 3.16, lng: 101.69 };
 
 export default function NewMarketPage() {
   const [lang, setLang] = useState<Lang>('ms');
   const [name, setName] = useState('');
   const [marketType, setMarketType] = useState<'pasar_basah' | 'mart'>('pasar_basah');
   const [subtype, setSubtype] = useState('');
-  const [pin, setPin] = useState(KL_DEFAULT);
+  const [areaId, setAreaId] = useState(AREAS[0].id);
+  const [address, setAddress] = useState('');
+  const [pin, setPin] = useState(KL_CENTRE);
+  const [pinNote, setPinNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   useEffect(() => {
     setLang(loadLang());
+    return subscribeLang(setLang);
   }, []);
+
+  function onSelectArea(id: string) {
+    setAreaId(id);
+    const area = AREAS.find((a) => a.id === id);
+    if (area) {
+      setPin({ lat: area.lat, lng: area.lng });
+      setPinNote('');
+    }
+  }
 
   function pickPin() {
     if (!('geolocation' in navigator)) return;
     navigator.geolocation.getCurrentPosition(
-      (pos) => setPin({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (pos) => {
+        const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (isInServiceArea(pt)) {
+          setPin(pt);
+          setPinNote('');
+        } else {
+          setPinNote(t(lang, 'onlyKlSelangorHint'));
+        }
+      },
       () => undefined,
       { timeout: 10000, maximumAge: 60000 },
     );
@@ -34,6 +58,13 @@ export default function NewMarketPage() {
   async function submit() {
     setSubmitting(true);
     setResult(null);
+    const selectedArea = AREAS.find((a) => a.id === areaId);
+    const district = selectedArea
+      ? selectedArea.state === 'KL'
+        ? 'WP KL'
+        : `${selectedArea.name}, Selangor`
+      : 'WP KL';
+
     try {
       const res = await fetch('/api/markets', {
         method: 'POST',
@@ -41,17 +72,29 @@ export default function NewMarketPage() {
         body: JSON.stringify({
           name,
           market_type: marketType,
-          market_subtype: subtype || null,
+          market_subtype: marketType === 'mart' && subtype ? subtype : null,
+          district,
+          address,
           lat: pin.lat,
           lng: pin.lng,
+          client_hash: clientHash(),
         }),
       });
-      const body = (await res.json()) as { error?: string; market?: { name: string } };
+      const body = (await res.json()) as { error?: string; market?: { id: string; name: string } };
       if (res.ok) {
+        const addedName = body.market?.name ?? name.trim();
         setResult({
           ok: true,
-          message: `${body.market?.name} · ${t(lang, 'pendingReview')}`,
+          message: `${addedName} · ${t(lang, 'pendingReview')}`,
         });
+        recordContribution({
+          kind: 'market',
+          marketId: body.market?.id,
+          marketName: addedName,
+          status: 'pending',
+        });
+        setName('');
+        setAddress('');
       } else {
         setResult({ ok: false, message: body.error ?? t(lang, 'errorTitle') });
       }
@@ -62,77 +105,154 @@ export default function NewMarketPage() {
     }
   }
 
+  const klAreas = AREAS.filter((a) => a.state === 'KL');
+  const selangorAreas = AREAS.filter((a) => a.state === 'Selangor');
+
+  const martSubtypes = [
+    { value: '', label: t(lang, 'filterMart') },
+    { value: 'supermarket', label: 'Supermarket' },
+    { value: 'hypermarket', label: t(lang, 'filterHypermarket') },
+    { value: 'mini_mart', label: 'Mini Mart' },
+  ];
+
   return (
     <AppShell title={t(lang, 'addMarket')}>
-      <section className="bg-card border border-line rounded-card p-4 flex flex-col gap-3">
-        <label className="text-[14px] font-medium text-muted">
-          {t(lang, 'snapItemLabel')}
+      <section className="flex flex-col gap-4 rounded-card border border-line bg-card p-4 shadow-sm sm:p-5">
+        <p className="rounded-control bg-savings/70 px-3 py-2 text-xs font-bold text-emerald">
+          {t(lang, 'onlyKlSelangorHint')}
+        </p>
+
+        <label className="flex flex-col gap-1 text-[14px] font-bold text-muted">
+          {t(lang, 'marketNameLabel')}
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="mt-1 block w-full min-h-[48px] rounded-control border border-line bg-card px-3 text-[16px] text-ink"
-            placeholder={lang === 'ms' ? 'Contoh: Pasar Malam Taman Kota' : 'E.g. Taman Kota Night Market'}
+            className="min-h-[48px] w-full rounded-control border border-line bg-card px-3 text-[16px] font-normal text-ink outline-none focus:border-emerald"
+            placeholder={lang === 'ms' ? 'Contoh: Pasar Pagi Seksyen 17' : 'E.g. Seksyen 17 Wet Market'}
           />
         </label>
 
-        <fieldset className="flex gap-2">
-          <legend className="sr-only">{t(lang, 'navCompare')}</legend>
-          {(
-            [
-              ['pasar_basah', 'filterPasarBasah'],
-              ['mart', 'filterMart'],
-            ] as const
-          ).map(([value, key]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={marketType === value}
-              onClick={() => setMarketType(value)}
-              className={`flex-1 min-h-[48px] rounded-control border text-[16px] font-bold ${
-                marketType === value ? 'bg-emerald text-white border-emerald' : 'bg-card border-line text-ink'
-              }`}
-            >
-              {t(lang, key)}
-            </button>
-          ))}
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="text-[14px] font-bold text-muted">{t(lang, 'marketTypeLabel')}</legend>
+          <div className="flex gap-2">
+            {(
+              [
+                ['pasar_basah', 'filterPasarBasah'],
+                ['mart', 'filterMart'],
+              ] as const
+            ).map(([value, key]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={marketType === value}
+                onClick={() => {
+                  setMarketType(value);
+                  setSubtype('');
+                }}
+                className={`flex-1 min-h-[48px] rounded-control border px-3 text-[15px] font-bold transition ${
+                  marketType === value ? 'border-emerald bg-emerald text-white' : 'border-line bg-card text-ink'
+                }`}
+              >
+                {t(lang, key)}
+              </button>
+            ))}
+          </div>
         </fieldset>
 
-        {marketType === 'pasar_basah' && (
-          <label className="text-[14px] font-medium text-muted">
-            {t(lang, 'filterPasarMalam')}
-            <select
-              value={subtype}
-              onChange={(e) => setSubtype(e.target.value)}
-              className="mt-1 block w-full min-h-[48px] rounded-control border border-line bg-card px-3 text-[16px] text-ink"
-            >
-              <option value="">-</option>
-              <option value="pasar_malam">{t(lang, 'filterPasarMalam')}</option>
-              <option value="hypermarket">{t(lang, 'filterHypermarket')}</option>
-              <option value="mini_mart">Mini Mart</option>
-            </select>
-          </label>
+        {marketType === 'mart' && (
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="text-[14px] font-bold text-muted">{t(lang, 'marketSubtypeLabel')}</legend>
+            <div className="flex flex-wrap gap-2">
+              {martSubtypes.map((opt) => (
+                <button
+                  key={opt.value || 'default'}
+                  type="button"
+                  aria-pressed={subtype === opt.value}
+                  onClick={() => setSubtype(opt.value)}
+                  className={`min-h-[42px] rounded-control border px-3.5 text-sm font-bold transition ${
+                    subtype === opt.value
+                      ? 'border-emerald bg-savings text-emerald'
+                      : 'border-line bg-card text-ink'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
         )}
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="new-market-area" className="text-[14px] font-bold text-muted">
+            {t(lang, 'marketDistrictLabel')}
+          </label>
+          <div className="relative">
+            <select
+              id="new-market-area"
+              value={areaId}
+              onChange={(e) => onSelectArea(e.target.value)}
+              className="min-h-[48px] w-full appearance-none rounded-control border border-line bg-card py-2.5 pl-3 pr-10 text-[16px] leading-normal text-ink"
+              style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
+            >
+              <optgroup label="Kuala Lumpur">
+                {klAreas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} (KL)
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Selangor">
+                {selangorAreas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} (Selangor)
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+            <ChevronDown
+              size={18}
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
+            />
+          </div>
+        </div>
+
+        <label className="flex flex-col gap-1 text-[14px] font-bold text-muted">
+          {t(lang, 'marketAddressLabel')}
+          <input
+            type="text"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            className="min-h-[48px] w-full rounded-control border border-line bg-card px-3 text-[16px] font-normal text-ink outline-none focus:border-emerald"
+            placeholder={lang === 'ms' ? 'Contoh: Jalan SS2/61, Petaling Jaya' : 'E.g. Jalan SS2/61, Petaling Jaya'}
+          />
+        </label>
 
         <button
           type="button"
           onClick={pickPin}
-          className="min-h-[48px] rounded-control bg-card border border-line text-[16px] font-bold text-emerald"
+          className="flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line bg-card px-3 text-[15px] font-bold text-emerald"
         >
-          {t(lang, 'nearMe')} ({pin.lat.toFixed(4)}, {pin.lng.toFixed(4)})
+          <MapPin size={16} aria-hidden="true" />
+          <span className="rm-nums">
+            {t(lang, 'nearMe')} ({pin.lat.toFixed(4)}, {pin.lng.toFixed(4)})
+          </span>
         </button>
+
+        {pinNote && <p className="text-xs font-semibold text-high">{pinNote}</p>}
 
         <button
           type="button"
           disabled={submitting || name.trim() === ''}
           onClick={submit}
-          className="min-h-[48px] rounded-control bg-terracotta text-white text-[16px] font-bold disabled:opacity-40"
+          className="min-h-[48px] rounded-control bg-terracotta text-[16px] font-bold text-white disabled:opacity-40"
         >
           {submitting ? t(lang, 'updating') : t(lang, 'confirmPin')}
         </button>
 
         {result && (
-          <p role={result.ok ? 'status' : 'alert'} className={`text-[16px] font-bold ${result.ok ? 'text-fair' : 'text-spike'}`}>
+          <p role={result.ok ? 'status' : 'alert'} className={`text-[15px] font-bold ${result.ok ? 'text-fair' : 'text-spike'}`}>
             {result.message}
           </p>
         )}
@@ -140,7 +260,7 @@ export default function NewMarketPage() {
 
       <Link
         href="/map"
-        className="min-h-[48px] flex items-center justify-center rounded-control border border-line bg-card text-emerald text-[16px] font-bold"
+        className="flex min-h-[48px] items-center justify-center rounded-control border border-line bg-card text-[16px] font-bold text-emerald"
       >
         {t(lang, 'navMap')}
       </Link>

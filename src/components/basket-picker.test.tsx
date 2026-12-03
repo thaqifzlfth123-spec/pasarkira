@@ -90,4 +90,26 @@ describe('BasketPicker', () => {
     const oil = CATALOG.find((i) => i.item_code === 'od-minyaksawit')!;
     expect(onChange).toHaveBeenCalledWith([...firstSix, { item_id: oil.id, qty: 1 }]);
   });
+
+  it('auto-opens item picker when basket starts empty and supports optional starter fill', () => {
+    const onChange = vi.fn();
+    const onFillStarter = vi.fn();
+    render(
+      <BasketPicker
+        lang="en"
+        basket={[]}
+        allItems={CATALOG}
+        onChange={onChange}
+        onFillStarter={onFillStarter}
+      />,
+    );
+    // Category chips are immediately visible without clicking Add item first.
+    const chip = screen.getByRole('button', { name: /Minyak Masak Sawit/i });
+    fireEvent.click(chip);
+    const oil = CATALOG.find((i) => i.item_code === 'od-minyaksawit')!;
+    expect(onChange).toHaveBeenCalledWith([{ item_id: oil.id, qty: 1 }]);
+
+    fireEvent.click(screen.getByRole('button', { name: /Fill 6 starter staples/i }));
+    expect(onFillStarter).toHaveBeenCalledTimes(1);
+  });
 });

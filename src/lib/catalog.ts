@@ -1,9 +1,9 @@
-import type { Item, ItemCategory } from './types';
+import type { Item, ItemCategory, Lang } from './types';
 
 /**
- * Locked staple catalog, BP §1, mapped to OpenDOSM lookup_item codes.
- * Codes follow the `od-<code>` placeholder format until the exact codes
- * chosen during 26-30 Nov onboarding are substituted on Day 1 (plan Task 3).
+ * Staple catalog mapped to OpenDOSM / pasar item codes.
+ * The first 27 entries are the original OpenDOSM codes; the remaining 15 add
+ * everyday Malaysian wet-market items and realistic pasar pack sizes (papan, ikat, pek, 1kg oil, 10kg rice).
  */
 
 const RAW: Array<Omit<Item, 'id'>> = [
@@ -34,10 +34,26 @@ const RAW: Array<Omit<Item, 'id'>> = [
   { item_code: 'od-tepunggandum', name_bm: 'Tepung Gandum', name_en: 'Tepung Gandum', category: 'kering', unit: '1kg' },
   { item_code: 'od-santan', name_bm: 'Santan Kotak', name_en: 'Santan Kotak', category: 'kering', unit: '200ml' },
   { item_code: 'od-ikanbilis', name_bm: 'Ikan Bilis', name_en: 'Ikan Bilis', category: 'kering', unit: '100g' },
-  // Extra staples to hit the 25-30 range with basket staples parents buy weekly
+  // Extra OpenDOSM staples
   { item_code: 'od-telurgredb2', name_bm: 'Telur Gred A', name_en: 'Telur Gred A', category: 'ayam', unit: '10 pcs' },
   { item_code: 'od-lobakputih', name_bm: 'Lobak Putih', name_en: 'Lobak Putih', category: 'sayur', unit: '1kg' },
   { item_code: 'od-daunketumbar', name_bm: 'Daun Ketumbar', name_en: 'Daun Ketumbar', category: 'sayur', unit: '100g' },
+  // v3 everyday wet-market items & real pasar units
+  { item_code: 'od-telur30b', name_bm: 'Telur Gred B (1 Papan)', name_en: 'Grade B Eggs (Tray)', category: 'ayam', unit: '30 pcs' },
+  { item_code: 'od-ayamkampung', name_bm: 'Ayam Kampung', name_en: 'Free-Range Chicken', category: 'ayam', unit: '1kg' },
+  { item_code: 'od-pahaayam', name_bm: 'Paha Ayam', name_en: 'Chicken Drumstick', category: 'ayam', unit: '1kg' },
+  { item_code: 'od-ikancencaru', name_bm: 'Ikan Cencaru', name_en: 'Hardtail Scad', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-sotong', name_bm: 'Sotong', name_en: 'Squid', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-kangkungikat', name_bm: 'Kangkung (Ikat)', name_en: 'Water Spinach (Bunch)', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-sawiikat', name_bm: 'Sawi (Ikat)', name_en: 'Mustard Greens (Bunch)', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-taugeh', name_bm: 'Taugeh', name_en: 'Bean Sprouts', category: 'sayur', unit: '500g' },
+  { item_code: 'od-kacangpanjang', name_bm: 'Kacang Panjang', name_en: 'Long Beans', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-pisangberangan', name_bm: 'Pisang Berangan', name_en: 'Berangan Banana', category: 'sayur', unit: '1kg' },
+  { item_code: 'od-tauhu', name_bm: 'Tauhu', name_en: 'Firm Tofu', category: 'kering', unit: '1 pek' },
+  { item_code: 'od-tempe', name_bm: 'Tempe', name_en: 'Tempeh', category: 'kering', unit: '1 pek' },
+  { item_code: 'od-kelapaparut', name_bm: 'Kelapa Parut', name_en: 'Grated Coconut', category: 'kering', unit: '1 biji' },
+  { item_code: 'od-minyak1kg', name_bm: 'Minyak Masak Paket', name_en: 'Cooking Oil Packet', category: 'kering', unit: '1kg' },
+  { item_code: 'od-beras10kg', name_bm: 'Beras (10kg)', name_en: 'Rice (10kg)', category: 'kering', unit: '10kg' },
 ];
 
 export const CATALOG: Item[] = RAW.map((r, i) => ({ ...r, id: `itm-${i + 1}` }));
@@ -57,15 +73,23 @@ export const CATALOG_BY_CODE: Record<string, Item> = Object.fromEntries(
 );
 
 export const CATEGORIES: Array<{ id: ItemCategory; label_bm: string; label_en: string }> = [
-  { id: 'ikan', label_bm: 'Ikan', label_en: 'Fish' },
-  { id: 'sayur', label_bm: 'Sayur', label_en: 'Vegetables' },
+  { id: 'ikan', label_bm: 'Ikan & Laut', label_en: 'Fish & Seafood' },
+  { id: 'sayur', label_bm: 'Sayur & Buah', label_en: 'Veg & Fruit' },
   { id: 'ayam', label_bm: 'Ayam & Telur', label_en: 'Chicken & Eggs' },
   { id: 'kering', label_bm: 'Barang Kering', label_en: 'Dry Goods' },
 ];
 
+/** Category-level search terms so typing "sayur", "ikan", "ayam", "kering" finds every item in that group. */
+export const CATEGORY_SEARCH_TERMS: Record<ItemCategory, string[]> = {
+  ikan: ['ikan', 'fish', 'seafood', 'laut', 'makanan laut'],
+  sayur: ['sayur', 'sayuran', 'vege', 'vegetable', 'vegetables', 'veggie', 'veg', 'buah', 'fruit', 'ulam', 'herba'],
+  ayam: ['ayam', 'chicken', 'poultry', 'daging', 'meat', 'telur', 'egg', 'eggs'],
+  kering: ['kering', 'barang kering', 'dry', 'dry goods', 'pantry', 'dapur'],
+};
+
 /**
- * Bilingual search aliases keyed by item_code so English shoppers can search
- * "chicken", "oil", "eggs", "onion", "fish" even when DB rows store Malay names.
+ * Bilingual search aliases keyed by item_code so shoppers can search
+ * "chicken", "oil", "eggs", "onion", "fish", "tofu", "papan" in either language.
  */
 export const ITEM_SEARCH_ALIASES: Record<string, string[]> = {
   'od-ikankembung': ['mackerel', 'fish', 'ikan'],
@@ -73,8 +97,8 @@ export const ITEM_SEARCH_ALIASES: Record<string, string[]> = {
   'od-ikanselayang': ['sardine', 'scad', 'fish', 'ikan'],
   'od-udangsederhana': ['prawn', 'prawns', 'shrimp', 'seafood'],
   'od-ayamstandard': ['chicken', 'poultry', 'meat'],
-  'od-telurgredb': ['egg', 'eggs', 'grade b'],
-  'od-telurgredb2': ['egg', 'eggs', 'grade a'],
+  'od-telurgredb': ['egg', 'eggs', 'grade b', 'biji'],
+  'od-telurgredb2': ['egg', 'eggs', 'grade a', 'biji'],
   'od-daginglembu': ['beef', 'meat'],
   'od-kangkung': ['water spinach', 'morning glory', 'spinach', 'vege', 'vegetable', 'veggie'],
   'od-sawi': ['mustard greens', 'choy sum', 'greens', 'vege', 'vegetable', 'veggie'],
@@ -95,10 +119,25 @@ export const ITEM_SEARCH_ALIASES: Record<string, string[]> = {
   'od-ikanbilis': ['anchovies', 'anchovy', 'dried fish'],
   'od-lobakputih': ['radish', 'white radish', 'daikon', 'vege', 'vegetable'],
   'od-daunketumbar': ['coriander', 'cilantro', 'herb'],
+  'od-telur30b': ['egg', 'eggs', 'tray', 'papan', '30 biji', 'grade b'],
+  'od-ayamkampung': ['chicken', 'kampung', 'free range', 'village chicken'],
+  'od-pahaayam': ['chicken', 'drumstick', 'thigh', 'leg', 'paha'],
+  'od-ikancencaru': ['fish', 'cencaru', 'scad', 'ikan jaket'],
+  'od-sotong': ['squid', 'calamari', 'seafood'],
+  'od-kangkungikat': ['water spinach', 'kangkung', 'ikat', 'bunch'],
+  'od-sawiikat': ['mustard greens', 'choy sum', 'sawi', 'ikat', 'bunch'],
+  'od-taugeh': ['bean sprouts', 'sprouts', 'tauge'],
+  'od-kacangpanjang': ['long beans', 'yardlong beans', 'beans', 'ikat', 'bunch'],
+  'od-pisangberangan': ['banana', 'pisang', 'buah', 'fruit'],
+  'od-tauhu': ['tofu', 'bean curd', 'beancurd'],
+  'od-tempe': ['tempeh', 'soy'],
+  'od-kelapaparut': ['grated coconut', 'coconut', 'kelapa'],
+  'od-minyak1kg': ['cooking oil', 'oil packet', 'minyak peket', 'subsidy oil', 'minyak subsidi'],
+  'od-beras10kg': ['rice', '10kg rice', 'beras 10kg'],
 };
 
 export function matchesItemQuery(
-  item: Pick<Item, 'item_code' | 'name_bm' | 'name_en'>,
+  item: Pick<Item, 'item_code' | 'name_bm' | 'name_en'> & { category?: ItemCategory },
   rawQuery: string,
 ): boolean {
   const q = rawQuery.trim().toLowerCase();
@@ -107,7 +146,17 @@ export function matchesItemQuery(
     return true;
   }
   const aliases = ITEM_SEARCH_ALIASES[item.item_code];
-  return aliases ? aliases.some((a) => a.includes(q) || q.includes(a)) : false;
+  if (aliases && aliases.some((a) => a.includes(q) || q.includes(a))) {
+    return true;
+  }
+  const category = item.category ?? CATALOG_BY_CODE[item.item_code]?.category;
+  if (category) {
+    const catTerms = CATEGORY_SEARCH_TERMS[category];
+    if (catTerms.some((term) => term === q || term.includes(q) || (q.length >= 4 && q.includes(term)))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -150,10 +199,23 @@ export function findMatchingCatalogItem<
   return bestItem;
 }
 
-/** Normalize legacy ambiguous DB units like "5kg / 1kg" for cooking oil. */
-export function formatItemUnit(item: { item_code?: string; unit: string }): string {
-  if (item.item_code === 'od-minyaksawit' && item.unit.trim() === '5kg / 1kg') {
+/**
+ * Normalize legacy ambiguous DB units and localize pasar units for BM / EN
+ * (e.g. "10 pcs" -> "10 biji" in BM, "30 pcs" -> "1 papan (30 biji)" / "1 tray (30 pcs)").
+ */
+export function formatItemUnit(
+  item: { item_code?: string; unit: string },
+  lang: Lang = 'ms',
+): string {
+  const raw = item.unit.trim();
+  if (item.item_code === 'od-minyaksawit' && raw === '5kg / 1kg') {
     return '5kg';
   }
-  return item.unit;
+  const lower = raw.toLowerCase();
+  if (lower === '10 pcs') return lang === 'ms' ? '10 biji' : '10 pcs';
+  if (lower === '30 pcs') return lang === 'ms' ? '1 papan (30 biji)' : '1 tray (30 pcs)';
+  if (lower === '1 ikat') return lang === 'ms' ? '1 ikat' : '1 bunch';
+  if (lower === '1 pek') return lang === 'ms' ? '1 pek' : '1 pack';
+  if (lower === '1 biji') return lang === 'ms' ? '1 biji' : '1 whole';
+  return raw;
 }

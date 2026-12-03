@@ -28,9 +28,13 @@ interface MapMarket {
 
 function pinIcon(status: string, marketType: string): L.DivIcon {
   // PasarKira identity: emerald pin for wet markets, terracotta for marts,
-  // amber for pending user additions. Teardrop shape reads as "place".
+  // amber for pending user additions.
   const color =
-    status === 'pending' ? '#B45309' : marketType === 'mart' ? '#C2410C' : '#166534';
+    status === 'pending'
+      ? '#B45309'
+      : marketType === 'mart'
+        ? '#C2410C'
+        : '#166534';
   return L.divIcon({
     className: '',
     html: `

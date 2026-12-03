@@ -13,9 +13,8 @@ import type { ItemCategory } from './types';
 const VALID_CATEGORIES: ItemCategory[] = ['ikan', 'sayur', 'ayam', 'kering'];
 
 describe('staple catalog', () => {
-  it('holds 25 to 30 items', () => {
-    expect(CATALOG.length).toBeGreaterThanOrEqual(25);
-    expect(CATALOG.length).toBeLessThanOrEqual(30);
+  it('holds at least 40 pasar staples', () => {
+    expect(CATALOG.length).toBeGreaterThanOrEqual(40);
   });
 
   it('has unique item codes', () => {
@@ -86,20 +85,29 @@ describe('staple catalog', () => {
     expect(Object.keys(itemCodeById).length).toBeGreaterThanOrEqual(25);
   });
 
-  it('matchesItemQuery matches both Malay names and common English keywords', () => {
+  it('matchesItemQuery matches Malay names, English keywords, and category terms', () => {
     const chicken = CATALOG.find((i) => i.item_code === 'od-ayamstandard')!;
     const oil = CATALOG.find((i) => i.item_code === 'od-minyaksawit')!;
     const onion = CATALOG.find((i) => i.item_code === 'od-bawangmerah')!;
+    const kangkung = CATALOG.find((i) => i.item_code === 'od-kangkung')!;
+    const udang = CATALOG.find((i) => i.item_code === 'od-udangsederhana')!;
     expect(matchesItemQuery(chicken, 'chicken')).toBe(true);
     expect(matchesItemQuery(chicken, 'ayam')).toBe(true);
     expect(matchesItemQuery(oil, 'cooking oil')).toBe(true);
     expect(matchesItemQuery(onion, 'shallot')).toBe(true);
+    expect(matchesItemQuery(kangkung, 'sayur')).toBe(true);
+    expect(matchesItemQuery(udang, 'ikan')).toBe(true);
     expect(matchesItemQuery(chicken, 'fish')).toBe(false);
   });
 
-  it('formatItemUnit normalizes legacy ambiguous cooking oil unit to 5kg', () => {
+  it('formatItemUnit normalizes legacy cooking oil unit and localizes pasar units', () => {
     expect(formatItemUnit({ item_code: 'od-minyaksawit', unit: '5kg / 1kg' })).toBe('5kg');
     expect(formatItemUnit({ item_code: 'od-ayamstandard', unit: '1kg' })).toBe('1kg');
+    expect(formatItemUnit({ item_code: 'od-telurgredb', unit: '10 pcs' }, 'ms')).toBe('10 biji');
+    expect(formatItemUnit({ item_code: 'od-telurgredb', unit: '10 pcs' }, 'en')).toBe('10 pcs');
+    expect(formatItemUnit({ item_code: 'od-telur30b', unit: '30 pcs' }, 'ms')).toBe('1 papan (30 biji)');
+    expect(formatItemUnit({ item_code: 'od-telur30b', unit: '30 pcs' }, 'en')).toBe('1 tray (30 pcs)');
+    expect(formatItemUnit({ item_code: 'od-kangkungikat', unit: '1 ikat' }, 'en')).toBe('1 bunch');
   });
 
   it('findMatchingCatalogItem matches AI-detected Malay and English price tag labels', () => {

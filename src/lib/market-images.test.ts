@@ -60,6 +60,12 @@ describe('market image files and resolver', () => {
     expect(marketImageSrc({ premise_code: 'PB02', market_type: 'pasar_basah', market_subtype: null })).toBe(
       '/markets/PB02.jpg',
     );
+    expect(marketImageSrc({ premise_code: 'PB07', market_type: 'pasar_basah', market_subtype: null })).toBe(
+      '/markets/PB07.jpg',
+    );
+    expect(marketImageSrc({ premise_code: 'PB16', market_type: 'pasar_basah', market_subtype: null })).toBe(
+      '/markets/PB16.jpg',
+    );
     expect(marketImageSrc({ premise_code: 'MT01', market_type: 'mart', market_subtype: 'hypermarket' })).toBe(
       '/markets/MT01.svg',
     );

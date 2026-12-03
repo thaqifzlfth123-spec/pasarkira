@@ -33,6 +33,22 @@ export const ITEM_ICON_CODES: ReadonlySet<string> = new Set<string>([
   'od-ikanbilis',
   'od-lobakputih',
   'od-daunketumbar',
+  // v3 pasar staples
+  'od-telur30b',
+  'od-ayamkampung',
+  'od-pahaayam',
+  'od-ikancencaru',
+  'od-sotong',
+  'od-kangkungikat',
+  'od-sawiikat',
+  'od-taugeh',
+  'od-kacangpanjang',
+  'od-pisangberangan',
+  'od-tauhu',
+  'od-tempe',
+  'od-kelapaparut',
+  'od-minyak1kg',
+  'od-beras10kg',
 ]);
 
 /** Path of the flat category fallback icon. */

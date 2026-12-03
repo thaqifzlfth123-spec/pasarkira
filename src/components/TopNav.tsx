@@ -4,7 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, Scale, MapPin, Camera, User } from 'lucide-react';
 import { t } from '@/lib/i18n';
-import { loadLang, subscribeLang } from '@/lib/basket-store';
+import {
+  applyTextScale,
+  loadLang,
+  loadTextScale,
+  subscribeLang,
+  subscribeTextScale,
+} from '@/lib/basket-store';
 import type { Lang } from '@/lib/types';
 import { useEffect, useState } from 'react';
 
@@ -26,8 +32,19 @@ export function TopNav() {
   const [lang, setLang] = useState<Lang>('ms');
 
   useEffect(() => {
-    setLang(loadLang());
-    return subscribeLang(setLang);
+    const initialLang = loadLang();
+    setLang(initialLang);
+    document.documentElement.lang = initialLang;
+    applyTextScale(loadTextScale());
+    const unsubLang = subscribeLang((next) => {
+      setLang(next);
+      document.documentElement.lang = next;
+    });
+    const unsubScale = subscribeTextScale(applyTextScale);
+    return () => {
+      unsubLang();
+      unsubScale();
+    };
   }, []);
 
   return (

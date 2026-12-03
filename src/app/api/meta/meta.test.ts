@@ -38,6 +38,7 @@ describe('GET /api/meta', () => {
         lng: 101.69,
         address: '',
         district: 'KL',
+        hours_json: {},
       },
     ]);
     expect(body.items).toEqual([
