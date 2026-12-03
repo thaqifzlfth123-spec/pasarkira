@@ -8,7 +8,6 @@ import {
   loadBasket,
   saveBasket,
   loadLang,
-  saveLang,
   subscribeLang,
   type BasketEntry,
 } from '@/lib/basket-store';
@@ -19,8 +18,6 @@ import type { Lang } from '@/lib/types';
 import type { CompareResponse } from '../api/compare/route';
 import { BasketPicker } from '@/components/BasketPicker';
 import { MarketCompare } from '@/components/MarketCompare';
-import { LanguageToggle } from '@/components/LanguageToggle';
-import { TextScaleToggle } from '@/components/TextScaleToggle';
 import { BottomNav } from '@/components/BottomNav';
 
 /**
@@ -106,11 +103,6 @@ export default function ComparePage() {
     saveBasket(next);
   }, []);
 
-  const onLangToggle = useCallback((next: Lang) => {
-    setLang(next);
-    saveLang(next);
-  }, []);
-
   const shareText = (() => {
     if (!data) return '';
     const winner = data.markets[0];
@@ -138,7 +130,7 @@ export default function ComparePage() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Pagi Pasar mobile header (TopNav covers lg+) */}
+      {/* Pagi Pasar mobile header (TopNav covers lg+; language & text size live in Settings) */}
       <header className="flex items-center justify-between gap-2 lg:hidden">
         <div>
           <Link href="/settings" className="optical-kicker block text-[11px] font-bold uppercase text-muted hover:text-emerald">
@@ -147,10 +139,6 @@ export default function ComparePage() {
           <h1 className="optical-title text-xl font-extrabold leading-tight text-emerald">
             {t(lang, 'appTitle')}
           </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <TextScaleToggle lang={lang} />
-          <LanguageToggle lang={lang} onToggle={onLangToggle} />
         </div>
       </header>
 

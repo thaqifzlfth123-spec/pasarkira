@@ -6,14 +6,13 @@ import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { Search, Plus, Crosshair, ChevronDown, ChevronUp, X, Clock } from 'lucide-react';
 import { t } from '@/lib/i18n';
-import { DEFAULT_BASKET_CODES, loadBasket, loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
+import { DEFAULT_BASKET_CODES, loadBasket, loadLang, subscribeLang } from '@/lib/basket-store';
 import { haversineKm, type GeoPoint } from '@/lib/geo';
 import { filterMarkets, type SearchableMarket } from '@/lib/market-search';
 import { formatSchedule, getSchedule, openStatus } from '@/lib/hours';
 import { isInServiceArea } from '@/lib/region';
 import { useUserPosition } from '@/lib/use-user-position';
 import { useMeta } from '@/lib/use-meta';
-import { LanguageToggle } from '@/components/LanguageToggle';
 import { BottomNav } from '@/components/BottomNav';
 import { MarketImage } from '@/components/MarketImage';
 import { WazeLink } from '@/components/WazeLink';
@@ -238,16 +237,7 @@ function MapScreen() {
       {/* ===== Phone: full-screen map above BottomNav ===== */}
       <div className="relative flex flex-1 flex-col lg:hidden">
         <div className="absolute top-3 inset-x-3 z-20 flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">{searchBox}</div>
-            <LanguageToggle
-              lang={lang}
-              onToggle={(l) => {
-                setLang(l);
-                saveLang(l);
-              }}
-            />
-          </div>
+          {searchBox}
           {chips}
         </div>
 

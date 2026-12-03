@@ -2,12 +2,10 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { loadLang, saveLang, subscribeLang } from '@/lib/basket-store';
+import { loadLang, subscribeLang } from '@/lib/basket-store';
 import { useUserPosition } from '@/lib/use-user-position';
 import { BottomNav } from './BottomNav';
 import { BackButton } from './BackButton';
-import { LanguageToggle } from './LanguageToggle';
-import { TextScaleToggle } from './TextScaleToggle';
 import { t } from '@/lib/i18n';
 import type { Lang } from '@/lib/types';
 
@@ -36,16 +34,6 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           <h1 className="optical-title text-xl font-extrabold leading-tight text-emerald">
             {t(lang, 'appTitle')}
           </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <TextScaleToggle lang={lang} />
-          <LanguageToggle
-            lang={lang}
-            onToggle={(next) => {
-              setLang(next);
-              saveLang(next);
-            }}
-          />
         </div>
       </header>
 

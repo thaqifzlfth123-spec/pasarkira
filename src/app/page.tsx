@@ -9,7 +9,6 @@ import {
   loadBasket,
   saveBasket,
   loadLang,
-  saveLang,
   subscribeLang,
   type BasketEntry,
 } from '@/lib/basket-store';
@@ -18,8 +17,6 @@ import { useUserPosition } from '@/lib/use-user-position';
 import { loadFavourites, subscribeFavourites } from '@/lib/favourites';
 import { dayName, formatSchedule, getSchedule, klClock, opensToday } from '@/lib/hours';
 import { BottomNav } from '@/components/BottomNav';
-import { LanguageToggle } from '@/components/LanguageToggle';
-import { TextScaleToggle } from '@/components/TextScaleToggle';
 import { MarketImage } from '@/components/MarketImage';
 import { WazeLink } from '@/components/WazeLink';
 import { OpenBadge } from '@/components/OpenBadge';
@@ -181,7 +178,7 @@ export default function Home() {
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
-      {/* Pagi Pasar mobile header with active area, Dynamic Type (A/A+), and BM | EN */}
+      {/* Pagi Pasar mobile header (language & text size live in Settings) */}
       <header className="flex items-center justify-between gap-2 lg:hidden">
         <div>
           <Link href="/settings" className="optical-kicker block text-[11px] font-bold uppercase text-muted hover:text-emerald">
@@ -190,16 +187,6 @@ export default function Home() {
           <h1 className="optical-title text-xl font-extrabold leading-tight text-emerald">
             {t(lang, 'appTitle')}
           </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <TextScaleToggle lang={lang} />
-          <LanguageToggle
-            lang={lang}
-            onToggle={(next) => {
-              setLang(next);
-              saveLang(next);
-            }}
-          />
         </div>
       </header>
 
