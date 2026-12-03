@@ -12,7 +12,7 @@ import {
   subscribeTextScale,
   type TextScale,
 } from '@/lib/basket-store';
-import { AREAS } from '@/lib/areas';
+import { AREAS, findArea } from '@/lib/areas';
 import { loadLocation, saveLocation, type LocationSetting } from '@/lib/location-store';
 import type { Lang } from '@/lib/types';
 
@@ -102,7 +102,15 @@ export default function SettingsPage() {
   }, []);
 
   const s = STRINGS[lang === 'en' ? 'en' : 'ms'];
-  const currentAreaId = location.mode === 'manual' ? location.areaId : AREAS[0].id;
+  const matchedArea =
+    location.mode === 'manual'
+      ? AREAS.find(
+          (a) =>
+            a.name === location.label ||
+            (Math.abs(a.lat - location.lat) < 0.001 && Math.abs(a.lng - location.lng) < 0.001),
+        )
+      : undefined;
+  const currentAreaId = matchedArea?.id ?? AREAS[0].id;
 
   const changeLang = (next: Lang) => {
     setLang(next);
@@ -117,7 +125,14 @@ export default function SettingsPage() {
   };
 
   const chooseArea = (areaId: string) => {
-    const next: LocationSetting = { mode: 'manual', areaId };
+    const area = findArea(areaId);
+    if (!area) return;
+    const next: LocationSetting = {
+      mode: 'manual',
+      label: area.name,
+      lat: area.lat,
+      lng: area.lng,
+    };
     setLocation(next);
     saveLocation(next);
   };
@@ -232,10 +247,13 @@ export default function SettingsPage() {
             <label className="flex flex-col gap-1 text-[14px] font-bold text-muted">
               {s.locArea}
               <select
-                value={currentAreaId}
+                value={matchedArea ? matchedArea.id : '__custom__'}
                 onChange={(e) => chooseArea(e.target.value)}
                 className="min-h-[48px] rounded-control border border-line bg-card px-3 text-[16px] font-medium text-ink"
               >
+                {!matchedArea && (
+                  <option value="__custom__">{location.label}</option>
+                )}
                 {AREAS.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
