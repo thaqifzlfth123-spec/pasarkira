@@ -7,6 +7,7 @@ import type {
   MarketSubtype,
   PriceReport,
   ReportStatus,
+  UserProfileRow,
 } from './types';
 
 /**
@@ -101,6 +102,17 @@ export interface NewPriceReport {
   source_type: 'still_same' | 'tap' | 'ai_snap';
   status?: ReportStatus;
   user_hash?: string | null;
+  user_id?: string | null;
+}
+
+function isMissingColumnError(err: unknown): boolean {
+  const e = err as { code?: string; message?: string } | null;
+  if (!e) return false;
+  return (
+    e.code === '42703' ||
+    e.code === 'PGRST204' ||
+    (typeof e.message === 'string' && /column .* does not exist|Could not find the '.*' column/i.test(e.message))
+  );
 }
 
 export async function insertPriceReport(row: NewPriceReport): Promise<PriceReport> {
@@ -114,10 +126,24 @@ export async function insertPriceReport(row: NewPriceReport): Promise<PriceRepor
   if (row.user_hash) {
     payload.user_hash = row.user_hash;
   }
-  const data = (await runQuery(
-    getClient().from('price_reports').insert(payload).select('*').single(),
-  )) as PriceReport;
-  return data;
+  if (row.user_id) {
+    payload.user_id = row.user_id;
+  }
+  try {
+    const data = (await runQuery(
+      getClient().from('price_reports').insert(payload).select('*').single(),
+    )) as PriceReport;
+    return data;
+  } catch (err) {
+    if (payload.user_id && isMissingColumnError(err)) {
+      delete payload.user_id;
+      const data = (await runQuery(
+        getClient().from('price_reports').insert(payload).select('*').single(),
+      )) as PriceReport;
+      return data;
+    }
+    throw err;
+  }
 }
 
 export async function getReportsByUserHash(userHash: string, limit = 25): Promise<PriceReport[]> {
@@ -129,6 +155,93 @@ export async function getReportsByUserHash(userHash: string, limit = 25): Promis
       .order('reported_at', { ascending: false })
       .limit(limit),
   )) as PriceReport[];
+}
+
+export async function getReportsByUserAccount(
+  userId: string,
+  clientHashes: string[] = [],
+  limit = 30,
+): Promise<PriceReport[]> {
+  const byId = new Map<string, PriceReport>();
+
+  try {
+    const userRows = (await runQuery(
+      getClient()
+        .from('price_reports')
+        .select('*')
+        .eq('user_id', userId)
+        .order('reported_at', { ascending: false })
+        .limit(limit),
+    )) as PriceReport[];
+    for (const r of userRows) byId.set(r.id, r);
+  } catch (err) {
+    if (!isMissingColumnError(err)) throw err;
+  }
+
+  const hashes = Array.from(new Set(clientHashes.filter((h) => h.trim() !== '')));
+  if (hashes.length > 0) {
+    const hashRows = (await runQuery(
+      getClient()
+        .from('price_reports')
+        .select('*')
+        .in('user_hash', hashes)
+        .order('reported_at', { ascending: false })
+        .limit(limit),
+    )) as PriceReport[];
+    for (const r of hashRows) {
+      if (!byId.has(r.id)) byId.set(r.id, r);
+    }
+  }
+
+  return Array.from(byId.values())
+    .sort((a, b) => new Date(b.reported_at).getTime() - new Date(a.reported_at).getTime())
+    .slice(0, limit);
+}
+
+export async function backfillReportsForUser(userId: string, clientHash: string): Promise<void> {
+  if (!userId || !clientHash) return;
+  try {
+    await runQuery(
+      getClient()
+        .from('price_reports')
+        .update({ user_id: userId })
+        .eq('user_hash', clientHash)
+        .is('user_id', null),
+    );
+  } catch {
+    // Best-effort backfill; ignore if migration-v4 is not yet applied.
+  }
+}
+
+export async function getUserProfile(userId: string): Promise<UserProfileRow | null> {
+  const res = await getClient()
+    .from('user_profiles')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (res.error) {
+    const err = new Error(res.error.message) as Error & { code?: string };
+    if (res.error.code) err.code = res.error.code;
+    throw err;
+  }
+  return (res.data as UserProfileRow | null) ?? null;
+}
+
+export async function upsertUserProfile(
+  profile: Omit<UserProfileRow, 'updated_at'> & { updated_at?: string },
+): Promise<UserProfileRow> {
+  const payload = {
+    ...profile,
+    updated_at: profile.updated_at ?? new Date().toISOString(),
+  };
+  const data = (await runQuery(
+    getClient()
+      .from('user_profiles')
+      .upsert(payload, { onConflict: 'user_id' })
+      .select('*')
+      .single(),
+  )) as UserProfileRow;
+  return data;
 }
 
 export async function insertPriceFlag(
@@ -194,30 +307,42 @@ export interface NewMarketRow {
   hours_json?: Record<string, unknown>;
   status?: 'pending' | 'active' | 'hidden';
   created_by?: string;
+  created_by_user_id?: string | null;
 }
 
 /** User-created market: inserts as pending (v2 plan §4 item 3). */
 export async function insertMarket(row: NewMarketRow): Promise<Market> {
-  const data = (await runQuery(
-    getClient()
-      .from('markets')
-      .insert({
-        premise_code: row.premise_code,
-        name: row.name,
-        market_type: row.market_type,
-        market_subtype: row.market_subtype ?? null,
-        district: row.district ?? '',
-        address: row.address ?? '',
-        lat: row.lat ?? null,
-        lng: row.lng ?? null,
-        hours_json: row.hours_json ?? {},
-        status: row.status ?? 'pending',
-        created_by: row.created_by ?? null,
-      })
-      .select('*')
-      .single(),
-  )) as Market;
-  return data;
+  const payload: Record<string, unknown> = {
+    premise_code: row.premise_code,
+    name: row.name,
+    market_type: row.market_type,
+    market_subtype: row.market_subtype ?? null,
+    district: row.district ?? '',
+    address: row.address ?? '',
+    lat: row.lat ?? null,
+    lng: row.lng ?? null,
+    hours_json: row.hours_json ?? {},
+    status: row.status ?? 'pending',
+    created_by: row.created_by ?? null,
+  };
+  if (row.created_by_user_id) {
+    payload.created_by_user_id = row.created_by_user_id;
+  }
+  try {
+    const data = (await runQuery(
+      getClient().from('markets').insert(payload).select('*').single(),
+    )) as Market;
+    return data;
+  } catch (err) {
+    if (payload.created_by_user_id && isMissingColumnError(err)) {
+      delete payload.created_by_user_id;
+      const data = (await runQuery(
+        getClient().from('markets').insert(payload).select('*').single(),
+      )) as Market;
+      return data;
+    }
+    throw err;
+  }
 }
 
 /**

@@ -12,6 +12,7 @@ import { useMeta } from '@/lib/use-meta';
 import type { EffectiveBadge, ItemCategory, Lang } from '@/lib/types';
 import type { CompareResponse } from '@/app/api/compare/route';
 import { AppShell } from '@/components/AppShell';
+import { useAuth } from '@/components/AuthProvider';
 import { MarketItemPicker } from '@/components/MarketItemPicker';
 import { SourceBadge } from '@/components/StatusBadge';
 import { VerdictBanner, type ReportOutcome } from '@/components/VerdictBanner';
@@ -44,6 +45,7 @@ function hoursSince(iso: string): number {
 function UpdateScreen() {
   const params = useSearchParams();
   const [lang, setLang] = useState<Lang>('ms');
+  const { accessToken } = useAuth();
   const { meta, idByCode, items, error: metaError } = useMeta();
   const [marketId, setMarketId] = useState('');
   const [itemCode, setItemCode] = useState('');
@@ -142,7 +144,10 @@ function UpdateScreen() {
       try {
         const res = await fetch('/api/report', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'content-type': 'application/json',
+            ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+          },
           body: JSON.stringify({
             market_id: marketId,
             item_id: itemId,
@@ -170,7 +175,7 @@ function UpdateScreen() {
         setSubmitting(false);
       }
     },
-    [marketId, itemId, meta, item, lang],
+    [marketId, itemId, meta, item, lang, accessToken],
   );
 
   const flag = useCallback(async () => {

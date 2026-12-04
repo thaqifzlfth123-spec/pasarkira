@@ -1,15 +1,40 @@
 import { NextResponse } from 'next/server';
-import { getItems, getMarkets, getReportsByUserHash } from '@/lib/db';
+import { getAuthUserFromRequest } from '@/lib/auth-server';
+import {
+  getItems,
+  getMarkets,
+  getReportsByUserAccount,
+  getReportsByUserHash,
+  getUserProfile,
+} from '@/lib/db';
 
 export async function GET(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
-  const userHash = url.searchParams.get('user_hash')?.trim();
-  if (!userHash) {
+  const userHash = url.searchParams.get('user_hash')?.trim() ?? '';
+  const authUser = await getAuthUserFromRequest(request);
+
+  if (!authUser && !userHash) {
     return NextResponse.json({ contributions: [] });
   }
   try {
+    let reportsPromise;
+    if (authUser) {
+      let linkedHashes: string[] = userHash ? [userHash] : [];
+      try {
+        const profile = await getUserProfile(authUser.id);
+        if (profile?.linked_client_hashes?.length) {
+          linkedHashes = Array.from(new Set([...linkedHashes, ...profile.linked_client_hashes]));
+        }
+      } catch {
+        // Ignore if user_profiles table is not migrated yet.
+      }
+      reportsPromise = getReportsByUserAccount(authUser.id, linkedHashes, 30);
+    } else {
+      reportsPromise = getReportsByUserHash(userHash, 30);
+    }
+
     const [reports, markets, items] = await Promise.all([
-      getReportsByUserHash(userHash, 30),
+      reportsPromise,
       getMarkets(),
       getItems(),
     ]);

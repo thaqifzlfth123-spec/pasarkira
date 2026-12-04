@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ChevronDown, ChevronRight, LogOut, UserRound } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { useAuth } from '@/components/AuthProvider';
+import { t } from '@/lib/i18n';
 import {
   applyTextScale,
   loadLang,
@@ -71,10 +75,13 @@ const STRINGS = {
 } as const;
 
 export default function SettingsPage() {
+  const router = useRouter();
+  const { user, signOut } = useAuth();
   const [lang, setLang] = useState<Lang>('ms');
   const [textScale, setTextScale] = useState<TextScale>('normal');
   const [perm, setPerm] = useState<Perm>('unknown');
   const [location, setLocation] = useState<LocationSetting>({ mode: 'auto' });
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     setLang(loadLang());
@@ -285,6 +292,49 @@ export default function SettingsPage() {
             </div>
             <p className="text-[14px] font-medium text-muted">{s.locManualNote}</p>
           </>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-card border border-line bg-card p-4">
+        <h2 className="text-[19px] font-bold">{t(lang, 'accountTitle')}</h2>
+        {user ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-bold text-ink">{user.name}</p>
+              {user.email && <p className="truncate text-xs font-medium text-muted">{user.email}</p>}
+            </div>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={async () => {
+                setSigningOut(true);
+                try {
+                  await signOut();
+                  router.replace('/welcome');
+                } finally {
+                  setSigningOut(false);
+                }
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control border border-line bg-paper px-3.5 text-sm font-bold text-muted hover:border-spike/40 hover:text-spike disabled:opacity-50"
+            >
+              <LogOut size={15} aria-hidden="true" />
+              {signingOut ? t(lang, 'signingOut') : t(lang, 'signOut')}
+            </button>
+          </div>
+        ) : (
+          <Link
+            href="/welcome?next=/settings"
+            className="flex min-h-[48px] items-center justify-between gap-2 rounded-control border border-line bg-paper px-3.5 text-sm font-bold text-ink hover:border-emerald/40"
+          >
+            <span className="inline-flex items-center gap-2">
+              <UserRound size={17} className="text-emerald" aria-hidden="true" />
+              {t(lang, 'guestModeLabel')}
+            </span>
+            <span className="inline-flex items-center gap-1 text-emerald">
+              {t(lang, 'switchToGoogle')}
+              <ChevronRight size={15} aria-hidden="true" />
+            </span>
+          </Link>
         )}
       </section>
 

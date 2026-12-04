@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Camera } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { useAuth } from '@/components/AuthProvider';
 import { t } from '@/lib/i18n';
 import { loadLang, subscribeLang } from '@/lib/basket-store';
 import { findMatchingCatalogItem, formatItemUnit } from '@/lib/catalog';
@@ -52,6 +53,7 @@ function hoursSince(iso: string): number {
 
 function SnapScreen() {
   const params = useSearchParams();
+  const { accessToken } = useAuth();
   const [lang, setLang] = useState<Lang>('ms');
   const [markets, setMarkets] = useState<Array<{ id: string; name: string; market_type: 'pasar_basah' | 'mart' }>>([]);
   const [items, setItems] = useState<SnapItemMeta[]>([]);
@@ -192,7 +194,10 @@ function SnapScreen() {
         const rounded = Math.round(finalPrice * 100) / 100;
         const res = await fetch('/api/report', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'content-type': 'application/json',
+            ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+          },
           body: JSON.stringify({
             market_id: marketId,
             item_id: item.id,
@@ -221,7 +226,7 @@ function SnapScreen() {
         setSubmitting(false);
       }
     },
-    [items, markets, itemCode, marketId, priceText, rm, lang],
+    [items, markets, itemCode, marketId, priceText, rm, lang, accessToken],
   );
 
   const marketItems = items.map((i) => ({

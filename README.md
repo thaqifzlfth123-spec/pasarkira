@@ -66,11 +66,13 @@ Create `.env.local`:
 ```
 SUPABASE_URL=<your supabase project url>
 SUPABASE_SERVICE_ROLE_KEY=<service role key>
+NEXT_PUBLIC_SUPABASE_URL=<same supabase project url, for Google sign-in>
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<supabase anon public key, for Google sign-in>
 ADMIN_PIN=<any 4+ digit pin>
 ILMU_API_KEY=<optional, for AI price tag reading>
 ```
 
-Database setup: run `supabase/schema.sql`, then `supabase/migration-v2-phase-a.sql` in the Supabase SQL editor. Seed markets and staples from OpenDOSM CSVs:
+Database setup: run `supabase/schema.sql`, `supabase/migration-v2-phase-a.sql`, and `supabase/migration-v4-google-auth.sql` in the Supabase SQL editor. To enable real Google sign-in, turn on the Google provider in Supabase Dashboard (`Authentication -> Providers -> Google`) and add `http://localhost:3000/auth/callback` (plus your production `/auth/callback` URL) under `Authentication -> URL Configuration -> Redirect URLs`. Seed markets and staples from OpenDOSM CSVs:
 
 ```bash
 npx tsx scripts/gen-catalog-json.ts

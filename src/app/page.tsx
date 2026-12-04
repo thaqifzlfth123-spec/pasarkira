@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ShoppingBasket, MapPin, ChevronRight, Clock, Heart } from 'lucide-react';
 import { t, tf } from '@/lib/i18n';
 import {
   loadBasket,
   loadLang,
+  subscribeBasket,
   subscribeLang,
   type BasketEntry,
 } from '@/lib/basket-store';
@@ -19,7 +21,8 @@ import { MarketImage } from '@/components/MarketImage';
 import { WazeLink } from '@/components/WazeLink';
 import { OpenBadge } from '@/components/OpenBadge';
 import { FavouriteButton } from '@/components/FavouriteButton';
-import { MarketCardsSkeleton } from '@/components/LoadingState';
+import { MarketCardsSkeleton, Spinner } from '@/components/LoadingState';
+import { useAuth } from '@/components/AuthProvider';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from './api/compare/route';
 import { haversineKm } from '@/lib/geo';
@@ -51,6 +54,8 @@ function marketTypeBadge(m: MarketRow, lang: Lang): string {
  * favourite shortcuts, and nearby KL & Selangor markets.
  */
 export default function Home() {
+  const router = useRouter();
+  const { user, entryReady, guestMode } = useAuth();
   const [lang, setLang] = useState<Lang>('ms');
   const [markets, setMarkets] = useState<MarketRow[]>([]);
   const [marketsLoaded, setMarketsLoaded] = useState(false);
@@ -60,6 +65,13 @@ export default function Home() {
   const [favourites, setFavourites] = useState<string[]>([]);
   const { pos: userPos, label: areaLabel, outOfArea } = useUserPosition();
   const { meta, items } = useMeta();
+
+  // First-page gate: outside entry page (/welcome) lets users choose Google or guest.
+  useEffect(() => {
+    if (entryReady && !user && !guestMode) {
+      router.replace('/welcome');
+    }
+  }, [entryReady, user, guestMode, router]);
 
   useEffect(() => {
     setLang(loadLang());
@@ -79,12 +91,17 @@ export default function Home() {
 
   // Load the shopper's saved basket if they have picked items; never auto-seed items.
   useEffect(() => {
-    if (!meta || basketLoaded) return;
-    setBasketLoaded(true);
-    const stored = loadBasket().filter((b) => items.some((i) => i.id === b.item_id));
-    if (stored.length > 0) {
-      setBasket(stored);
+    if (!meta) return;
+    if (!basketLoaded) {
+      setBasketLoaded(true);
+      const stored = loadBasket().filter((b) => items.some((i) => i.id === b.item_id));
+      if (stored.length > 0) {
+        setBasket(stored);
+      }
     }
+    return subscribeBasket((next) => {
+      setBasket(next.filter((b) => items.some((i) => i.id === b.item_id)));
+    });
   }, [meta, items, basketLoaded]);
 
   // Dashboard metrics from the live compare API for the saved/starter basket.
@@ -155,6 +172,14 @@ export default function Home() {
         : t(lang, 'homeMetricReady'),
     },
   ];
+
+  if (!entryReady || (!user && !guestMode)) {
+    return (
+      <div className="flex min-h-[65vh] items-center justify-center">
+        <Spinner size={32} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
