@@ -148,7 +148,7 @@
     "name_bm": "Minyak Masak Sawit",
     "name_en": "Minyak Masak Sawit",
     "category": "kering",
-    "unit": "5kg / 1kg",
+    "unit": "5kg",
     "fallback_median_rm": null
   },
   {
@@ -213,6 +213,478 @@
     "name_en": "Daun Ketumbar",
     "category": "sayur",
     "unit": "100g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-telur30b",
+    "name_bm": "Telur Gred B (1 Papan)",
+    "name_en": "Grade B Eggs (Tray)",
+    "category": "ayam",
+    "unit": "30 pcs",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ayamkampung",
+    "name_bm": "Ayam Kampung",
+    "name_en": "Free-Range Chicken",
+    "category": "ayam",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-pahaayam",
+    "name_bm": "Paha Ayam",
+    "name_en": "Chicken Drumstick",
+    "category": "ayam",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikancencaru",
+    "name_bm": "Ikan Cencaru",
+    "name_en": "Hardtail Scad",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-sotong",
+    "name_bm": "Sotong",
+    "name_en": "Squid",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kangkungikat",
+    "name_bm": "Kangkung (Ikat)",
+    "name_en": "Water Spinach (Bunch)",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-sawiikat",
+    "name_bm": "Sawi (Ikat)",
+    "name_en": "Mustard Greens (Bunch)",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-taugeh",
+    "name_bm": "Taugeh",
+    "name_en": "Bean Sprouts",
+    "category": "sayur",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kacangpanjang",
+    "name_bm": "Kacang Panjang",
+    "name_en": "Long Beans",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-pisangberangan",
+    "name_bm": "Pisang Berangan",
+    "name_en": "Berangan Banana",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-tauhu",
+    "name_bm": "Tauhu",
+    "name_en": "Firm Tofu",
+    "category": "kering",
+    "unit": "1 pek",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-tempe",
+    "name_bm": "Tempe",
+    "name_en": "Tempeh",
+    "category": "kering",
+    "unit": "1 pek",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kelapaparut",
+    "name_bm": "Kelapa Parut",
+    "name_en": "Grated Coconut",
+    "category": "kering",
+    "unit": "1 biji",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-minyak1kg",
+    "name_bm": "Minyak Masak Paket",
+    "name_en": "Cooking Oil Packet",
+    "category": "kering",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-beras10kg",
+    "name_bm": "Beras (10kg)",
+    "name_en": "Rice (10kg)",
+    "category": "kering",
+    "unit": "10kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-dadaayam",
+    "name_bm": "Dada Ayam",
+    "name_en": "Chicken Breast",
+    "category": "ayam",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kepakayam",
+    "name_bm": "Kepak Ayam",
+    "name_en": "Chicken Wings",
+    "category": "ayam",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kakiayam",
+    "name_bm": "Kaki Ayam",
+    "name_en": "Chicken Feet",
+    "category": "ayam",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-hatipedal",
+    "name_bm": "Hati & Pedal Ayam",
+    "name_en": "Chicken Liver & Gizzard",
+    "category": "ayam",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-dagingkisar",
+    "name_bm": "Daging Kisar",
+    "name_en": "Minced Beef",
+    "category": "ayam",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-tulanglembu",
+    "name_bm": "Tulang Lembu",
+    "name_en": "Beef Bones",
+    "category": "ayam",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-dagingkambing",
+    "name_bm": "Daging Kambing",
+    "name_en": "Mutton",
+    "category": "ayam",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-telurmasin",
+    "name_bm": "Telur Masin",
+    "name_en": "Salted Eggs",
+    "category": "ayam",
+    "unit": "4 pcs",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-telurpuyuh",
+    "name_bm": "Telur Puyuh",
+    "name_en": "Quail Eggs",
+    "category": "ayam",
+    "unit": "15 pcs",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikanselar",
+    "name_bm": "Ikan Selar",
+    "name_en": "Yellowtail Scad",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikankeli",
+    "name_bm": "Ikan Keli",
+    "name_en": "Catfish",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikanpatin",
+    "name_bm": "Ikan Patin",
+    "name_en": "Silver Catfish",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikantilapia",
+    "name_bm": "Ikan Tilapia",
+    "name_en": "Tilapia",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikantenggiri",
+    "name_bm": "Ikan Tenggiri",
+    "name_en": "Spanish Mackerel",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ikanmerah",
+    "name_bm": "Ikan Merah",
+    "name_en": "Red Snapper",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kerang",
+    "name_bm": "Kerang",
+    "name_en": "Blood Cockles",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-lala",
+    "name_bm": "Lala / Kepah",
+    "name_en": "Clams",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ketam",
+    "name_bm": "Ketam Bunga",
+    "name_en": "Flower Crab",
+    "category": "ikan",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-bayam",
+    "name_bm": "Bayam",
+    "name_en": "Spinach",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kobisbunga",
+    "name_bm": "Kubis Bunga",
+    "name_en": "Cauliflower",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-brokoli",
+    "name_bm": "Brokoli",
+    "name_en": "Broccoli",
+    "category": "sayur",
+    "unit": "1 biji",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kacangbuncis",
+    "name_bm": "Kacang Buncis",
+    "name_en": "French Beans",
+    "category": "sayur",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-bendi",
+    "name_bm": "Bendi",
+    "name_en": "Okra",
+    "category": "sayur",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-terung",
+    "name_bm": "Terung",
+    "name_en": "Eggplant",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-lobakmerah",
+    "name_bm": "Lobak Merah",
+    "name_en": "Carrot",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-daunsup",
+    "name_bm": "Daun Sup & Daun Bawang",
+    "name_en": "Celery & Spring Onion",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-daunpudina",
+    "name_bm": "Daun Pudina",
+    "name_en": "Mint Leaves",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-ulamraja",
+    "name_bm": "Ulam Raja",
+    "name_en": "Ulam Raja",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-petai",
+    "name_bm": "Petai",
+    "name_en": "Stink Beans",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-bawangbesar",
+    "name_bm": "Bawang Besar",
+    "name_en": "Large Onion",
+    "category": "sayur",
+    "unit": "1kg",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-lengkuas",
+    "name_bm": "Lengkuas",
+    "name_en": "Galangal",
+    "category": "sayur",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kunyithidup",
+    "name_bm": "Kunyit Hidup",
+    "name_en": "Fresh Turmeric",
+    "category": "sayur",
+    "unit": "250g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-serai",
+    "name_bm": "Serai",
+    "name_en": "Lemongrass",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-cilihijau",
+    "name_bm": "Cili Hijau",
+    "name_en": "Green Chili",
+    "category": "sayur",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-limaunipis",
+    "name_bm": "Limau Nipis",
+    "name_en": "Lime",
+    "category": "sayur",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-limaukasturi",
+    "name_bm": "Limau Kasturi",
+    "name_en": "Calamansi Lime",
+    "category": "sayur",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-daunpandan",
+    "name_bm": "Daun Pandan",
+    "name_en": "Pandan Leaves",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-daunlimaupurut",
+    "name_bm": "Daun Limau Purut",
+    "name_en": "Kaffir Lime Leaves",
+    "category": "sayur",
+    "unit": "1 pek",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-daunkari",
+    "name_bm": "Daun Kari",
+    "name_en": "Curry Leaves",
+    "category": "sayur",
+    "unit": "1 ikat",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-santansegar",
+    "name_bm": "Santan Segar",
+    "name_en": "Fresh Coconut Milk",
+    "category": "kering",
+    "unit": "500g",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-tauhulembut",
+    "name_bm": "Tauhu Lembut",
+    "name_en": "Egg Tofu",
+    "category": "kering",
+    "unit": "1 tiub",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-tauhupok",
+    "name_bm": "Tauhu Pok",
+    "name_en": "Fried Tofu Puffs",
+    "category": "kering",
+    "unit": "1 pek",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-mikuning",
+    "name_bm": "Mi Kuning",
+    "name_en": "Yellow Noodles",
+    "category": "kering",
+    "unit": "1 pek",
+    "fallback_median_rm": null
+  },
+  {
+    "item_code": "od-kuetiau",
+    "name_bm": "Kuetiau Basah",
+    "name_en": "Flat Rice Noodles",
+    "category": "kering",
+    "unit": "1 pek",
     "fallback_median_rm": null
   }
 ]

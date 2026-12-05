@@ -43,7 +43,9 @@ async function main() {
     console.error('Need exactly 3 premise codes via --markets CODE1,CODE2,CODE3 (2 Pasar Basah + 1 mart)');
     process.exit(1);
   }
-  if (catalogCodes.length < 25 || catalogCodes.length > 30) {
+  // Sanity range for the synced catalog (27 OpenDOSM staples + v3/v5 pasar items).
+  // Items without OpenDOSM price rows are skipped below with a warning.
+  if (catalogCodes.length < 25 || catalogCodes.length > 150) {
     console.error(`Catalog codes out of range: ${catalogCodes.length}`);
     process.exit(1);
   }

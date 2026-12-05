@@ -1,11 +1,17 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Search, Plus, Minus, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, Plus, Minus, Trash2, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import type { Item, ItemCategory, Lang } from '@/lib/types';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 import { CATEGORIES, formatItemUnit, matchesItemQuery } from '@/lib/catalog';
-import type { BasketEntry } from '@/lib/basket-store';
+import {
+  BASKET_PRESETS,
+  mergeBaskets,
+  presetToBasket,
+  type BasketEntry,
+  type BasketPreset,
+} from '@/lib/basket-store';
 import { ItemIcon } from './ItemIcon';
 
 interface Props {
@@ -15,6 +21,8 @@ interface Props {
   onChange: (basket: BasketEntry[]) => void;
   onFillStarter?: () => void;
 }
+
+const FOCUS = 'focus-visible:ring-2 focus-visible:ring-emerald/40';
 
 const POPULAR_EXTRA_CODES = [
   'od-minyaksawit',
@@ -47,7 +55,60 @@ export function BasketPicker({ lang, basket, allItems, onChange, onFillStarter }
   const [query, setQuery] = useState('');
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [catTab, setCatTab] = useState<'all' | ItemCategory>('all');
+  const [showPresets, setShowPresets] = useState(false);
+  const [pendingPreset, setPendingPreset] = useState<BasketPreset | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const idByCode = Object.fromEntries(allItems.map((i) => [i.item_code, i.id]));
+  const presets = BASKET_PRESETS.map((p) => ({ preset: p, entries: presetToBasket(p, idByCode) })).filter(
+    (p) => p.entries.length > 0,
+  );
+
+  function applyPreset(preset: BasketPreset, mode: 'merge' | 'replace') {
+    const entries = presetToBasket(preset, idByCode);
+    if (entries.length === 0) return;
+    onChange(mode === 'merge' ? mergeBaskets(basket, entries) : entries);
+    setPendingPreset(null);
+    setShowPresets(false);
+  }
+
+  /** Empty basket: 1 tap fills it. Non-empty: ask to merge or replace first. */
+  function pickPreset(preset: BasketPreset) {
+    if (basket.length === 0) applyPreset(preset, 'replace');
+    else setPendingPreset(preset);
+  }
+
+  const presetPills = presets.length > 0 && (
+    <div>
+      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-muted">{t(lang, 'presetsTitle')}</p>
+      <ul className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:flex-col xl:flex-row">
+        {presets.map(({ preset, entries }) => {
+          const selected = pendingPreset?.id === preset.id;
+          return (
+            <li key={preset.id} className="sm:flex-1 lg:flex-none xl:flex-1">
+              <button
+                type="button"
+                onClick={() => pickPreset(preset)}
+                aria-pressed={selected}
+                className={`flex min-h-[44px] w-full flex-col items-start rounded-full border px-4 py-2 text-left transition-all duration-150 hover:-translate-y-px hover:shadow-sm active:scale-[0.98] ${FOCUS} ${
+                  selected
+                    ? 'border-[1.5px] border-emerald bg-savings shadow-sm'
+                    : 'border-emerald/25 bg-card hover:bg-savings'
+                }`}
+              >
+                <span className="flex w-full items-baseline justify-between gap-2">
+                  <span className="text-sm font-extrabold text-emerald">{t(lang, preset.labelKey)}</span>
+                  <span className="rm-nums shrink-0 text-[11px] font-bold text-ink">
+                    {tf(lang, 'presetItemsCount', { n: entries.length })}
+                  </span>
+                </span>
+                <span className="text-xs font-medium leading-snug text-muted">{t(lang, preset.descKey)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
   const drawerOpen = showQuickAdd || basket.length === 0;
   const byId = Object.fromEntries(allItems.map((i) => [i.id, i]));
   const inBasket = new Set(basket.map((b) => b.item_id));
@@ -107,11 +168,12 @@ export function BasketPicker({ lang, basket, allItems, onChange, onFillStarter }
             <button
               type="button"
               onClick={onFillStarter}
-              className="self-start rounded-control border border-emerald/30 bg-card px-3 py-1.5 text-xs font-bold text-emerald transition hover:bg-savings active:scale-95"
+              className={`min-h-[44px] self-start rounded-full border border-emerald/30 bg-card px-4 py-1.5 text-xs font-bold text-emerald transition-all duration-150 hover:-translate-y-px hover:bg-savings hover:shadow-sm active:scale-95 sm:min-h-[36px] ${FOCUS}`}
             >
               {t(lang, 'fillStarterBasket')}
             </button>
           )}
+          {presetPills}
         </div>
       )}
 
@@ -133,39 +195,104 @@ export function BasketPicker({ lang, basket, allItems, onChange, onFillStarter }
                   <p className="text-sm font-medium text-muted">({unit})</p>
                 </div>
               </div>
-              <div className="flex items-center justify-end gap-1.5 sm:shrink-0">
-                <button
-                  type="button"
-                  aria-label={`${t(lang, 'qty')}: ${name} -1`}
-                  onClick={() => setQty(entry.item_id, entry.qty - 1)}
-                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line bg-paper text-[19px] font-bold transition active:scale-95"
-                >
-                  <Minus size={18} aria-hidden="true" />
-                </button>
-                <span className="rm-nums w-8 text-center text-base font-extrabold" aria-live="polite">
-                  {entry.qty}
-                </span>
-                <button
-                  type="button"
-                  aria-label={`${t(lang, 'qty')}: ${name} +1`}
-                  onClick={() => setQty(entry.item_id, entry.qty + 1)}
-                  className="flex h-11 w-11 items-center justify-center rounded-control border border-line bg-paper text-[19px] font-bold transition active:scale-95"
-                >
-                  <Plus size={18} aria-hidden="true" />
-                </button>
+              <div className="flex items-center justify-end gap-1 sm:shrink-0">
+                {/* Unified quantity capsule: [ − qty + ] */}
+                <div className="inline-flex items-center rounded-full border border-line bg-paper/70 p-0.5">
+                  <button
+                    type="button"
+                    aria-label={`${t(lang, 'qty')}: ${name} -1`}
+                    onClick={() => setQty(entry.item_id, entry.qty - 1)}
+                    className={`flex h-11 w-11 items-center justify-center rounded-full text-ink transition-all duration-150 hover:bg-card hover:text-emerald hover:shadow-sm active:scale-95 sm:h-10 sm:w-10 ${FOCUS}`}
+                  >
+                    <Minus size={17} aria-hidden="true" />
+                  </button>
+                  <span className="rm-nums w-8 text-center text-base font-extrabold" aria-live="polite">
+                    {entry.qty}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`${t(lang, 'qty')}: ${name} +1`}
+                    onClick={() => setQty(entry.item_id, entry.qty + 1)}
+                    className={`flex h-11 w-11 items-center justify-center rounded-full text-ink transition-all duration-150 hover:bg-card hover:text-emerald hover:shadow-sm active:scale-95 sm:h-10 sm:w-10 ${FOCUS}`}
+                  >
+                    <Plus size={17} aria-hidden="true" />
+                  </button>
+                </div>
                 <button
                   type="button"
                   aria-label={`${t(lang, 'removeItem')}: ${name}`}
                   onClick={() => setQty(entry.item_id, 0)}
-                  className="flex h-11 w-11 items-center justify-center rounded-control text-muted/60 transition hover:bg-savings hover:text-emerald active:scale-95"
+                  className={`flex h-11 w-11 items-center justify-center rounded-full text-muted/70 transition-all duration-150 hover:bg-spike/10 hover:text-spike active:scale-95 sm:h-10 sm:w-10 ${FOCUS}`}
                 >
-                  <Trash2 size={18} aria-hidden="true" />
+                  <Trash2 size={17} aria-hidden="true" />
                 </button>
               </div>
             </li>
           );
         })}
       </ul>
+
+      {/* Presets for a non-empty basket: explicit merge / replace so items are never lost by accident */}
+      {basket.length > 0 && presets.length > 0 && (
+        <div className="mt-2">
+          <button
+            type="button"
+            aria-expanded={showPresets}
+            onClick={() => {
+              setShowPresets((v) => !v);
+              setPendingPreset(null);
+            }}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-emerald/20 bg-savings/60 px-3.5 py-1.5 text-sm font-bold text-emerald transition-all duration-150 hover:bg-savings hover:shadow-sm active:scale-95 sm:min-h-[36px] ${FOCUS}`}
+          >
+            <Sparkles size={16} aria-hidden="true" />
+            {t(lang, 'presetsToggle')}
+            {showPresets ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+          </button>
+          {showPresets && (
+            <div className="mt-2 flex flex-col gap-2.5 rounded-card border border-line/70 bg-paper/70 p-3">
+              {presetPills}
+              {pendingPreset && (
+                <div
+                  className="rounded-control border border-terracotta/40 bg-terracotta-tint p-3"
+                  role="group"
+                  aria-label={tf(lang, 'presetApplyTitle', { name: t(lang, pendingPreset.labelKey) })}
+                >
+                  <p className="text-sm font-extrabold text-ink">
+                    {tf(lang, 'presetApplyTitle', { name: t(lang, pendingPreset.labelKey) })}
+                  </p>
+                  <p className="rm-nums mt-0.5 text-xs font-medium text-muted">
+                    {tf(lang, 'presetApplyHint', { n: basket.length })}
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyPreset(pendingPreset, 'merge')}
+                      className={`inline-flex min-h-[44px] items-center gap-1 rounded-full bg-emerald px-4 text-sm font-bold text-white transition-all duration-150 hover:bg-emerald-hover active:scale-95 sm:min-h-[38px] ${FOCUS}`}
+                    >
+                      <Plus size={16} aria-hidden="true" />
+                      {t(lang, 'presetMerge')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset(pendingPreset, 'replace')}
+                      className={`inline-flex min-h-[44px] items-center rounded-full border border-terracotta bg-card px-4 text-sm font-bold text-high transition-all duration-150 hover:bg-terracotta-tint active:scale-95 sm:min-h-[38px] ${FOCUS}`}
+                    >
+                      {t(lang, 'presetReplace')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingPreset(null)}
+                      className={`inline-flex min-h-[44px] items-center rounded-full px-3.5 text-sm font-bold text-muted transition-all duration-150 hover:bg-card hover:text-ink sm:min-h-[38px] ${FOCUS}`}
+                    >
+                      {t(lang, 'presetCancel')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Searchable add-item: icon wrapped tightly around input so it never drifts in A+ mode */}
       <div className="mt-4">
@@ -243,8 +370,10 @@ export function BasketPicker({ lang, basket, allItems, onChange, onFillStarter }
               type="button"
               aria-pressed={catTab === 'all'}
               onClick={() => setCatTab('all')}
-              className={`h-8 whitespace-nowrap rounded-control px-3 text-xs font-bold transition ${
-                catTab === 'all' ? 'bg-emerald text-white' : 'border border-line bg-card text-ink'
+              className={`min-h-[44px] whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-all duration-150 sm:min-h-[32px] ${FOCUS} ${
+                catTab === 'all'
+                  ? 'bg-emerald text-white shadow-sm'
+                  : 'border border-line bg-card text-ink hover:border-emerald/40 hover:text-emerald'
               }`}
             >
               {t(lang, 'allLabel')}
@@ -255,8 +384,10 @@ export function BasketPicker({ lang, basket, allItems, onChange, onFillStarter }
                 type="button"
                 aria-pressed={catTab === c.id}
                 onClick={() => setCatTab(c.id)}
-                className={`h-8 whitespace-nowrap rounded-control px-3 text-xs font-bold transition ${
-                  catTab === c.id ? 'bg-emerald text-white' : 'border border-line bg-card text-ink'
+                className={`min-h-[44px] whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-all duration-150 sm:min-h-[32px] ${FOCUS} ${
+                  catTab === c.id
+                    ? 'bg-emerald text-white shadow-sm'
+                    : 'border border-line bg-card text-ink hover:border-emerald/40 hover:text-emerald'
                 }`}
               >
                 {lang === 'ms' ? c.label_bm : c.label_en}
@@ -269,7 +400,7 @@ export function BasketPicker({ lang, basket, allItems, onChange, onFillStarter }
                 key={i.id}
                 type="button"
                 onClick={() => addItem(i.id)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-control border border-line bg-card px-3 py-1.5 text-sm font-semibold text-ink transition hover:border-emerald/50 hover:bg-savings active:scale-95"
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-card px-3.5 py-1.5 text-sm font-semibold text-ink transition-all duration-150 hover:-translate-y-px hover:border-emerald/50 hover:bg-savings hover:shadow-sm active:scale-95 sm:min-h-[38px] ${FOCUS}`}
               >
                 <Plus size={14} aria-hidden="true" className="shrink-0 text-emerald" />
                 <span>{lang === 'ms' ? i.name_bm : i.name_en}</span>

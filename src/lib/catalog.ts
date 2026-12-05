@@ -2,8 +2,10 @@ import type { Item, ItemCategory, Lang } from './types';
 
 /**
  * Staple catalog mapped to OpenDOSM / pasar item codes.
- * The first 27 entries are the original OpenDOSM codes; the remaining 15 add
+ * The first 27 entries are the original OpenDOSM codes; the next 15 (v3) add
  * everyday Malaysian wet-market items and realistic pasar pack sizes (papan, ikat, pek, 1kg oil, 10kg rice).
+ * The final 44 (v5, supabase/migration-v5-pasar-items.sql) add chicken cuts, offal, mutton,
+ * local fish & shellfish, ulam, herbs & aromatics, citrus, fresh santan, tofu and wet noodles.
  */
 
 const RAW: Array<Omit<Item, 'id'>> = [
@@ -54,6 +56,55 @@ const RAW: Array<Omit<Item, 'id'>> = [
   { item_code: 'od-kelapaparut', name_bm: 'Kelapa Parut', name_en: 'Grated Coconut', category: 'kering', unit: '1 biji' },
   { item_code: 'od-minyak1kg', name_bm: 'Minyak Masak Paket', name_en: 'Cooking Oil Packet', category: 'kering', unit: '1kg' },
   { item_code: 'od-beras10kg', name_bm: 'Beras (10kg)', name_en: 'Rice (10kg)', category: 'kering', unit: '10kg' },
+  // v5 everyday Klang Valley wet-market items
+  // Ayam, daging & telur
+  { item_code: 'od-dadaayam', name_bm: 'Dada Ayam', name_en: 'Chicken Breast', category: 'ayam', unit: '1kg' },
+  { item_code: 'od-kepakayam', name_bm: 'Kepak Ayam', name_en: 'Chicken Wings', category: 'ayam', unit: '1kg' },
+  { item_code: 'od-kakiayam', name_bm: 'Kaki Ayam', name_en: 'Chicken Feet', category: 'ayam', unit: '1kg' },
+  { item_code: 'od-hatipedal', name_bm: 'Hati & Pedal Ayam', name_en: 'Chicken Liver & Gizzard', category: 'ayam', unit: '500g' },
+  { item_code: 'od-dagingkisar', name_bm: 'Daging Kisar', name_en: 'Minced Beef', category: 'ayam', unit: '500g' },
+  { item_code: 'od-tulanglembu', name_bm: 'Tulang Lembu', name_en: 'Beef Bones', category: 'ayam', unit: '1kg' },
+  { item_code: 'od-dagingkambing', name_bm: 'Daging Kambing', name_en: 'Mutton', category: 'ayam', unit: '1kg' },
+  { item_code: 'od-telurmasin', name_bm: 'Telur Masin', name_en: 'Salted Eggs', category: 'ayam', unit: '4 pcs' },
+  { item_code: 'od-telurpuyuh', name_bm: 'Telur Puyuh', name_en: 'Quail Eggs', category: 'ayam', unit: '15 pcs' },
+  // Ikan & makanan laut
+  { item_code: 'od-ikanselar', name_bm: 'Ikan Selar', name_en: 'Yellowtail Scad', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-ikankeli', name_bm: 'Ikan Keli', name_en: 'Catfish', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-ikanpatin', name_bm: 'Ikan Patin', name_en: 'Silver Catfish', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-ikantilapia', name_bm: 'Ikan Tilapia', name_en: 'Tilapia', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-ikantenggiri', name_bm: 'Ikan Tenggiri', name_en: 'Spanish Mackerel', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-ikanmerah', name_bm: 'Ikan Merah', name_en: 'Red Snapper', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-kerang', name_bm: 'Kerang', name_en: 'Blood Cockles', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-lala', name_bm: 'Lala / Kepah', name_en: 'Clams', category: 'ikan', unit: '1kg' },
+  { item_code: 'od-ketam', name_bm: 'Ketam Bunga', name_en: 'Flower Crab', category: 'ikan', unit: '1kg' },
+  // Sayur, ulam, perencah & herba segar
+  { item_code: 'od-bayam', name_bm: 'Bayam', name_en: 'Spinach', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-kobisbunga', name_bm: 'Kubis Bunga', name_en: 'Cauliflower', category: 'sayur', unit: '1kg' },
+  { item_code: 'od-brokoli', name_bm: 'Brokoli', name_en: 'Broccoli', category: 'sayur', unit: '1 biji' },
+  { item_code: 'od-kacangbuncis', name_bm: 'Kacang Buncis', name_en: 'French Beans', category: 'sayur', unit: '500g' },
+  { item_code: 'od-bendi', name_bm: 'Bendi', name_en: 'Okra', category: 'sayur', unit: '500g' },
+  { item_code: 'od-terung', name_bm: 'Terung', name_en: 'Eggplant', category: 'sayur', unit: '1kg' },
+  { item_code: 'od-lobakmerah', name_bm: 'Lobak Merah', name_en: 'Carrot', category: 'sayur', unit: '1kg' },
+  { item_code: 'od-daunsup', name_bm: 'Daun Sup & Daun Bawang', name_en: 'Celery & Spring Onion', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-daunpudina', name_bm: 'Daun Pudina', name_en: 'Mint Leaves', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-ulamraja', name_bm: 'Ulam Raja', name_en: 'Ulam Raja', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-petai', name_bm: 'Petai', name_en: 'Stink Beans', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-bawangbesar', name_bm: 'Bawang Besar', name_en: 'Large Onion', category: 'sayur', unit: '1kg' },
+  { item_code: 'od-lengkuas', name_bm: 'Lengkuas', name_en: 'Galangal', category: 'sayur', unit: '500g' },
+  { item_code: 'od-kunyithidup', name_bm: 'Kunyit Hidup', name_en: 'Fresh Turmeric', category: 'sayur', unit: '250g' },
+  { item_code: 'od-serai', name_bm: 'Serai', name_en: 'Lemongrass', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-cilihijau', name_bm: 'Cili Hijau', name_en: 'Green Chili', category: 'sayur', unit: '500g' },
+  { item_code: 'od-limaunipis', name_bm: 'Limau Nipis', name_en: 'Lime', category: 'sayur', unit: '500g' },
+  { item_code: 'od-limaukasturi', name_bm: 'Limau Kasturi', name_en: 'Calamansi Lime', category: 'sayur', unit: '500g' },
+  { item_code: 'od-daunpandan', name_bm: 'Daun Pandan', name_en: 'Pandan Leaves', category: 'sayur', unit: '1 ikat' },
+  { item_code: 'od-daunlimaupurut', name_bm: 'Daun Limau Purut', name_en: 'Kaffir Lime Leaves', category: 'sayur', unit: '1 pek' },
+  { item_code: 'od-daunkari', name_bm: 'Daun Kari', name_en: 'Curry Leaves', category: 'sayur', unit: '1 ikat' },
+  // Bahan basah lain & santan
+  { item_code: 'od-santansegar', name_bm: 'Santan Segar', name_en: 'Fresh Coconut Milk', category: 'kering', unit: '500g' },
+  { item_code: 'od-tauhulembut', name_bm: 'Tauhu Lembut', name_en: 'Egg Tofu', category: 'kering', unit: '1 tiub' },
+  { item_code: 'od-tauhupok', name_bm: 'Tauhu Pok', name_en: 'Fried Tofu Puffs', category: 'kering', unit: '1 pek' },
+  { item_code: 'od-mikuning', name_bm: 'Mi Kuning', name_en: 'Yellow Noodles', category: 'kering', unit: '1 pek' },
+  { item_code: 'od-kuetiau', name_bm: 'Kuetiau Basah', name_en: 'Flat Rice Noodles', category: 'kering', unit: '1 pek' },
 ];
 
 export const CATALOG: Item[] = RAW.map((r, i) => ({ ...r, id: `itm-${i + 1}` }));
@@ -134,6 +185,52 @@ export const ITEM_SEARCH_ALIASES: Record<string, string[]> = {
   'od-kelapaparut': ['grated coconut', 'coconut', 'kelapa'],
   'od-minyak1kg': ['cooking oil', 'oil packet', 'minyak peket', 'subsidy oil', 'minyak subsidi'],
   'od-beras10kg': ['rice', '10kg rice', 'beras 10kg'],
+  // v5 everyday wet-market items. Keep aliases >= 4 letters: a query that
+  // contains an alias also matches (so "mi" would wrongly match "minyak").
+  'od-dadaayam': ['chicken breast', 'breast', 'isi ayam', 'chicken fillet', 'fillet', 'dada'],
+  'od-kepakayam': ['chicken wings', 'wings', 'wing', 'kepak', 'mid wing'],
+  'od-kakiayam': ['chicken feet', 'feet', 'ceker', 'kaki ayam'],
+  'od-hatipedal': ['liver', 'gizzard', 'hati ayam', 'pedal', 'offal', 'perut ayam'],
+  'od-dagingkisar': ['minced beef', 'mince', 'ground beef', 'daging cincang', 'kisar'],
+  'od-tulanglembu': ['beef bones', 'bones', 'tulang', 'sup tulang', 'soup bones'],
+  'od-dagingkambing': ['mutton', 'lamb', 'goat', 'kambing'],
+  'od-telurmasin': ['salted egg', 'salted eggs', 'telur itik masin', 'duck egg'],
+  'od-telurpuyuh': ['quail egg', 'quail eggs', 'puyuh'],
+  'od-ikanselar': ['yellowtail scad', 'selar kuning', 'selar', 'scad', 'fish'],
+  'od-ikankeli': ['catfish', 'keli', 'fish'],
+  'od-ikanpatin': ['silver catfish', 'pangasius', 'patin', 'catfish', 'fish'],
+  'od-ikantilapia': ['tilapia', 'ikan nila', 'nila', 'fish'],
+  'od-ikantenggiri': ['spanish mackerel', 'king mackerel', 'tenggiri', 'mackerel', 'fish'],
+  'od-ikanmerah': ['red snapper', 'snapper', 'jenahak', 'fish'],
+  'od-kerang': ['cockles', 'blood cockles', 'cockle', 'shellfish', 'seafood'],
+  'od-lala': ['clams', 'clam', 'kepah', 'shellfish', 'seafood'],
+  'od-ketam': ['crab', 'flower crab', 'blue crab', 'seafood'],
+  'od-bayam': ['spinach', 'amaranth', 'bayam merah', 'bayam hijau', 'vege', 'vegetable'],
+  'od-kobisbunga': ['cauliflower', 'kobis bunga', 'vege', 'vegetable'],
+  'od-brokoli': ['broccoli', 'brocoli', 'vege', 'vegetable'],
+  'od-kacangbuncis': ['french beans', 'green beans', 'buncis', 'beans'],
+  'od-bendi': ['okra', 'lady finger', 'ladies fingers', 'ladyfinger'],
+  'od-terung': ['eggplant', 'brinjal', 'aubergine', 'terung ungu'],
+  'od-lobakmerah': ['carrot', 'carrots'],
+  'od-daunsup': ['celery', 'spring onion', 'scallion', 'daun bawang', 'herb'],
+  'od-daunpudina': ['mint', 'mint leaves', 'pudina', 'herb'],
+  'od-ulamraja': ['ulam', 'cosmos', 'herb'],
+  'od-petai': ['stink beans', 'stinky beans', 'bitter bean', 'parkia'],
+  'od-bawangbesar': ['onion', 'onions', 'big onion', 'holland onion', 'bawang holland'],
+  'od-lengkuas': ['galangal', 'blue ginger'],
+  'od-kunyithidup': ['turmeric', 'fresh turmeric', 'kunyit'],
+  'od-serai': ['lemongrass', 'lemon grass'],
+  'od-cilihijau': ['green chilli', 'green chili', 'chilli', 'chili'],
+  'od-limaunipis': ['lime', 'limes'],
+  'od-limaukasturi': ['calamansi', 'kasturi', 'small lime', 'lime'],
+  'od-daunpandan': ['pandan', 'screwpine', 'pandan leaves'],
+  'od-daunlimaupurut': ['kaffir lime', 'kaffir lime leaves', 'lime leaves', 'limau purut', 'purut'],
+  'od-daunkari': ['curry leaves', 'curry leaf'],
+  'od-santansegar': ['fresh coconut milk', 'santan perah', 'coconut milk', 'santan'],
+  'od-tauhulembut': ['egg tofu', 'silken tofu', 'japanese tofu', 'tauhu telur', 'tofu'],
+  'od-tauhupok': ['tofu puff', 'tofu puffs', 'fried tofu', 'tau pok', 'tofu'],
+  'od-mikuning': ['yellow noodles', 'mee kuning', 'hokkien mee', 'noodles'],
+  'od-kuetiau': ['kway teow', 'kuey teow', 'flat noodles', 'rice noodles', 'noodles'],
 };
 
 export function matchesItemQuery(
@@ -212,8 +309,10 @@ export function formatItemUnit(
     return '5kg';
   }
   const lower = raw.toLowerCase();
-  if (lower === '10 pcs') return lang === 'ms' ? '10 biji' : '10 pcs';
   if (lower === '30 pcs') return lang === 'ms' ? '1 papan (30 biji)' : '1 tray (30 pcs)';
+  const pcs = lower.match(/^(\d+) pcs$/);
+  if (pcs) return lang === 'ms' ? `${pcs[1]} biji` : `${pcs[1]} pcs`;
+  if (lower === '1 tiub') return lang === 'ms' ? '1 tiub' : '1 tube';
   if (lower === '1 ikat') return lang === 'ms' ? '1 ikat' : '1 bunch';
   if (lower === '1 pek') return lang === 'ms' ? '1 pek' : '1 pack';
   if (lower === '1 biji') return lang === 'ms' ? '1 biji' : '1 whole';
