@@ -36,7 +36,7 @@ const MarketsMap = dynamic(
 );
 
 /** Only markets within this distance of the user are shown on the map and list. */
-const MAX_DISTANCE_KM = 30;
+const MAX_DISTANCE_KM = 8.8;
 
 type MarketPin = SearchableMarket & {
   hours_json?: Record<string, unknown>;

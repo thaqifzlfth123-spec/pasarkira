@@ -29,7 +29,7 @@ import { haversineKm } from '@/lib/geo';
 import { reverseGeocode } from '@/lib/reverse-geocode';
 
 /** Only markets within this distance of the user are shown as "nearby". */
-const MAX_DISTANCE_KM = 30;
+const MAX_DISTANCE_KM = 8.8;
 /** Nearby cards shown on home; "Lihat semua" opens /map for the rest. */
 const NEARBY_PREVIEW_COUNT = 3;
 
