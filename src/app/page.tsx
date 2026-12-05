@@ -23,8 +23,10 @@ import { MarketCardsSkeleton } from '@/components/LoadingState';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from './api/compare/route';
 import { haversineKm } from '@/lib/geo';
+import { reverseGeocode } from '@/lib/reverse-geocode';
 
-const MAX_DISTANCE_KM = 40;
+/** Only markets within this distance of the user are shown as "nearby". */
+const MAX_DISTANCE_KM = 30;
 /** Nearby cards shown on home; "Lihat semua" opens /map for the rest. */
 const NEARBY_PREVIEW_COUNT = 3;
 
@@ -48,7 +50,7 @@ function marketTypeBadge(m: MarketRow, lang: Lang): string {
 
 /**
  * Homepage dashboard (design doc §02): hero + two actions, savings verdict,
- * favourite shortcuts, and nearby KL & Selangor markets.
+ * favourite shortcuts, and markets within 30 km of the user.
  */
 export default function Home() {
   const [lang, setLang] = useState<Lang>('ms');
@@ -87,7 +89,7 @@ export default function Home() {
     }
   }, [meta, items, basketLoaded]);
 
-  // Dashboard metrics from the live compare API for the saved/starter basket.
+  // Dashboard metrics from the live compare API for the saved basket.
   useEffect(() => {
     if (basket.length === 0) return;
     const itemsQ = basket.map((b) => `${b.item_id}:${b.qty}`).join(',');
@@ -115,27 +117,30 @@ export default function Home() {
   const highest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
   const savings = lowest && highest ? Math.max(0, highest.basket_total_rm - lowest.basket_total_rm) : null;
 
-  // Nearby markets within KL & Selangor (nearest first); falls back to all markets if none within radius.
-  const nearby = useMemo(() => {
-    const withCoords = markets
-      .filter((m) => m.lat != null && m.lng != null)
-      .map((m) => ({ ...m, km: haversineKm(userPos, { lat: m.lat!, lng: m.lng! }) as number | null }))
-      .sort((a, b) => (a.km ?? 999) - (b.km ?? 999));
-    const withinRadius = withCoords.filter((m) => (m.km ?? 0) <= MAX_DISTANCE_KM);
-    const chosen = withinRadius.length > 0 ? withinRadius : withCoords;
-    const withoutCoords = markets
-      .filter((m) => m.lat == null || m.lng == null)
-      .map((m) => ({ ...m, km: null as number | null }));
-    return [...chosen, ...withoutCoords];
-  }, [markets, userPos]);
+  // Every market that has coordinates, with its distance from the user, nearest first.
+  const withDistance = useMemo(
+    () =>
+      markets
+        .filter((m) => m.lat != null && m.lng != null)
+        .map((m) => ({ ...m, km: haversineKm(userPos, { lat: m.lat!, lng: m.lng! }) as number }))
+        .sort((a, b) => a.km - b.km),
+    [markets, userPos],
+  );
+
+  // Only markets within 30 km. No fallback to far-away markets.
+  const nearby = useMemo(
+    () => withDistance.filter((m) => m.km <= MAX_DISTANCE_KM),
+    [withDistance],
+  );
   const visibleNearby = nearby.slice(0, NEARBY_PREVIEW_COUNT);
 
+  // Favourites always show (the user chose them), even if they are further than 30 km.
   const favMarkets = useMemo(
     () =>
       favourites
-        .map((id) => nearby.find((m) => m.id === id))
-        .filter((m): m is (typeof nearby)[number] => Boolean(m)),
-    [favourites, nearby],
+        .map((id) => withDistance.find((m) => m.id === id))
+        .filter((m): m is (typeof withDistance)[number] => Boolean(m)),
+    [favourites, withDistance],
   );
 
   const locationHeader = areaLabel ?? t(lang, 'klSelangor');
@@ -287,11 +292,9 @@ export default function Home() {
                   </div>
                   <div className="flex items-center gap-2">
                     <OpenBadge market={m} lang={lang} compact />
-                    {m.km != null && (
-                      <span className="rm-nums text-xs font-semibold text-muted">
-                        {m.km.toFixed(1)} {t(lang, 'distanceKm')}
-                      </span>
-                    )}
+                    <span className="rm-nums text-xs font-semibold text-muted">
+                      {m.km.toFixed(1)} {t(lang, 'distanceKm')}
+                    </span>
                   </div>
                 </Link>
               );
@@ -300,7 +303,7 @@ export default function Home() {
         </section>
       )}
 
-      {/* Nearby market cards with live basket totals, open-now badge & localized schedule */}
+      {/* Markets within 30 km, with live basket totals, open-now badge & localized schedule */}
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-xl font-bold lg:text-2xl">
@@ -350,11 +353,9 @@ export default function Home() {
                           <span className="text-[11px] font-bold tracking-wide text-muted">
                             {marketTypeBadge(m, lang)}
                           </span>
-                          {m.km != null && (
-                            <span className="rm-nums text-[11px] font-bold text-muted">
-                              {m.km.toFixed(1)} {t(lang, 'distanceKm')}
-                            </span>
-                          )}
+                          <span className="rm-nums text-[11px] font-bold text-muted">
+                            {m.km.toFixed(1)} {t(lang, 'distanceKm')}
+                          </span>
                         </div>
                         <p className="text-lg font-bold leading-snug">{m.name}</p>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">

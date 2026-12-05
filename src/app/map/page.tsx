@@ -35,6 +35,9 @@ const MarketsMap = dynamic(
   },
 );
 
+/** Only markets within this distance of the user are shown on the map and list. */
+const MAX_DISTANCE_KM = 30;
+
 type MarketPin = SearchableMarket & {
   hours_json?: Record<string, unknown>;
   distance_km?: number;
@@ -124,16 +127,10 @@ function MapScreen() {
     );
   }, [compare]);
 
-  const lowestMarketId = useMemo(() => {
-    if (!compare) return null;
-    const priced = compare.markets
-      .filter((m) => m.items.some((i) => i.price_rm != null))
-      .sort((a, b) => a.basket_total_rm - b.basket_total_rm);
-    return priced[0]?.id ?? null;
-  }, [compare]);
-
   const refPoint = me ?? userPos;
 
+  // Markets within 30 km that match the search and filters.
+  // With a basket: cheapest first, then nearest. Without a basket: nearest first.
   const results = useMemo(() => {
     const searched = filterMarkets(markets, query);
     return searched
@@ -156,21 +153,32 @@ function MapScreen() {
         if (!openOnly) return true;
         return openStatus(getSchedule(m)).open;
       })
+      .filter((m) => m.lat != null && m.lng != null)
       .map((m) => ({
         ...m,
         distance_km:
-          m.lat != null && m.lng != null
-            ? Math.round(haversineKm(refPoint, { lat: m.lat, lng: m.lng }) * 10) / 10
-            : undefined,
+          Math.round(haversineKm(refPoint, { lat: m.lat as number, lng: m.lng as number }) * 10) / 10,
         basket_total_rm: basketTotalById[m.id],
       }))
+      .filter((m) => m.distance_km <= MAX_DISTANCE_KM)
       .sort((a, b) => {
-        if (a.distance_km != null && b.distance_km != null) return a.distance_km - b.distance_km;
-        if (a.distance_km != null) return -1;
-        if (b.distance_km != null) return 1;
-        return a.name.localeCompare(b.name);
+        const aPrice = a.basket_total_rm;
+        const bPrice = b.basket_total_rm;
+        if (aPrice != null && bPrice != null && aPrice !== bPrice) return aPrice - bPrice;
+        if (aPrice != null && bPrice == null) return -1;
+        if (aPrice == null && bPrice != null) return 1;
+        return a.distance_km - b.distance_km;
       });
   }, [markets, filter, openOnly, query, refPoint, basketTotalById]);
+
+  // "Cheapest" badge goes only to the cheapest market that is actually shown (within 30 km).
+  const lowestMarketId = useMemo(() => {
+    const priced = results.filter((m) => m.basket_total_rm != null);
+    if (priced.length === 0) return null;
+    return priced.reduce((best, m) =>
+      (m.basket_total_rm as number) < (best.basket_total_rm as number) ? m : best,
+    ).id;
+  }, [results]);
 
   const center: GeoPoint = me ?? userPos;
   const searchPlaceholder = t(lang, 'mapSearchMobile');
