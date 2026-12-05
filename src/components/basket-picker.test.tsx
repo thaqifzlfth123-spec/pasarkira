@@ -113,3 +113,59 @@ describe('BasketPicker', () => {
     expect(onFillStarter).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('BasketPicker presets', () => {
+  const idOf = (code: string) => CATALOG.find((i) => i.item_code === code)!.id;
+
+  it('shows the 2 Malaysian presets on an empty basket and fills in 1 tap', () => {
+    const onChange = vi.fn();
+    render(<BasketPicker lang="ms" basket={[]} allItems={CATALOG} onChange={onChange} />);
+    expect(screen.getByRole('button', { name: /Mingguan Keluarga/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Masak Lemak/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Bujang \/ Jimat/ }));
+    const next = onChange.mock.calls[0][0] as Array<{ item_id: string; qty: number }>;
+    expect(next).toHaveLength(7);
+    expect(next[0]).toEqual({ item_id: idOf('od-pahaayam'), qty: 1 });
+  });
+
+  it('asks before changing a non-empty basket and supports merge', () => {
+    const onChange = vi.fn();
+    const basket = [{ item_id: idOf('od-ikansiakap'), qty: 2 }];
+    render(<BasketPicker lang="en" basket={basket} allItems={CATALOG} onChange={onChange} />);
+    // Presets sit behind a compact toggle when the basket has items.
+    expect(screen.queryByRole('button', { name: /Family Weekly/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Quick basket presets/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Family Weekly/ }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText(/Use the "Family Weekly" basket\?/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Add to basket/ }));
+    const merged = onChange.mock.calls[0][0] as Array<{ item_id: string; qty: number }>;
+    expect(merged[0]).toEqual({ item_id: idOf('od-ikansiakap'), qty: 2 });
+    expect(merged).toHaveLength(10);
+  });
+
+  it('replace swaps the basket for the preset; cancel leaves it untouched', () => {
+    const onChange = vi.fn();
+    const basket = [{ item_id: idOf('od-ikansiakap'), qty: 2 }];
+    render(<BasketPicker lang="en" basket={basket} allItems={CATALOG} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: /Quick basket presets/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Budget Solo/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Use the/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Budget Solo/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Replace basket/ }));
+    const replaced = onChange.mock.calls[0][0] as Array<{ item_id: string; qty: number }>;
+    expect(replaced).toHaveLength(7);
+    expect(replaced.some((e) => e.item_id === idOf('od-ikansiakap'))).toBe(false);
+  });
+
+  it('hides presets whose items are missing from the DB', () => {
+    const onlyFish = CATALOG.filter((i) => i.category === 'ikan');
+    render(<BasketPicker lang="en" basket={[]} allItems={onlyFish} onChange={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /Family Weekly/ })).toBeTruthy(); // has ikan kembung
+    expect(screen.queryByRole('button', { name: /Budget Solo/ })).toBeNull();
+  });
+});

@@ -1,4 +1,5 @@
 import type { Lang } from './types';
+import type { I18nKey } from './i18n';
 
 const BASKET_KEY = 'pasarkira_basket_v1';
 const BASKET_EVENT = 'pasarkira:basket';
@@ -29,6 +30,89 @@ export const DEFAULT_BASKET_CODES = [
 export interface BasketEntry {
   item_id: string;
   qty: number;
+}
+
+export type BasketPresetId = 'family_weekly' | 'bujang';
+
+export interface BasketPreset {
+  id: BasketPresetId;
+  /** i18n keys for the bilingual pill label and one-line description. */
+  labelKey: I18nKey;
+  descKey: I18nKey;
+  codes: readonly string[];
+}
+
+/** 1-tap Malaysian meal & household baskets, mapped by stable catalog item_code. */
+export const BASKET_PRESETS: readonly BasketPreset[] = [
+  {
+    id: 'family_weekly',
+    labelKey: 'presetFamilyWeekly',
+    descKey: 'presetFamilyWeeklyDesc',
+    codes: [
+      'od-ayamstandard',
+      'od-ikankembung',
+      'od-telur30b',
+      'od-kangkungikat',
+      'od-sawiikat',
+      'od-bawangmerah',
+      'od-bawangputih',
+      'od-beras10kg',
+      'od-minyaksawit',
+    ],
+  },
+  {
+    id: 'bujang',
+    labelKey: 'presetBujang',
+    descKey: 'presetBujangDesc',
+    codes: [
+      'od-pahaayam',
+      'od-telurgredb',
+      'od-tauhu',
+      'od-tempe',
+      'od-sawiikat',
+      'od-minyak1kg',
+      'od-beras',
+    ],
+  },
+];
+
+/** Preset codes -> basket entries (qty 1); codes missing from the DB are skipped. */
+export function presetToBasket(
+  preset: Pick<BasketPreset, 'codes'>,
+  idByCode: Record<string, string>,
+): BasketEntry[] {
+  const seen = new Set<string>();
+  const out: BasketEntry[] = [];
+  for (const code of preset.codes) {
+    const id = idByCode[code];
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      out.push({ item_id: id, qty: 1 });
+    }
+  }
+  return out;
+}
+
+/** Add new items to the basket; items already in it keep their quantity. */
+export function mergeBaskets(current: BasketEntry[], additions: BasketEntry[]): BasketEntry[] {
+  const have = new Set(current.map((b) => b.item_id));
+  return [...current, ...additions.filter((a) => !have.has(a.item_id))];
+}
+
+/**
+ * Swap one basket item for another in place, keeping its quantity. If the
+ * replacement is already in the basket, quantities are combined (max 99).
+ */
+export function replaceBasketItem(basket: BasketEntry[], fromId: string, toId: string): BasketEntry[] {
+  const from = basket.find((b) => b.item_id === fromId);
+  if (!from || fromId === toId) return basket;
+  const existing = basket.find((b) => b.item_id === toId);
+  if (existing) {
+    return basket
+      .filter((b) => b.item_id !== fromId)
+      .map((b) => (b.item_id === toId ? { ...b, qty: Math.min(99, b.qty + from.qty) } : b));
+  }
+  return basket.map((b) => (b.item_id === fromId ? { item_id: toId, qty: from.qty } : b));
 }
 
 function isEntry(v: unknown): v is BasketEntry {
