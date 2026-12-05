@@ -9,6 +9,7 @@ import {
   loadBasket,
   saveBasket,
   loadLang,
+  subscribeBasket,
   subscribeLang,
   type BasketEntry,
 } from '@/lib/basket-store';
@@ -44,12 +45,17 @@ export default function ComparePage() {
   // Load saved basket if the shopper already picked items; otherwise start empty.
   const [basketLoaded, setBasketLoaded] = useState(false);
   useEffect(() => {
-    if (!meta || basketLoaded) return;
-    setBasketLoaded(true);
-    const stored = loadBasket().filter((b) => items.some((i) => i.id === b.item_id));
-    if (stored.length > 0) {
-      setBasket(stored);
+    if (!meta) return;
+    if (!basketLoaded) {
+      setBasketLoaded(true);
+      const stored = loadBasket().filter((b) => items.some((i) => i.id === b.item_id));
+      if (stored.length > 0) {
+        setBasket(stored);
+      }
     }
+    return subscribeBasket((next) => {
+      setBasket(next.filter((b) => items.some((i) => i.id === b.item_id)));
+    });
   }, [meta, items, basketLoaded]);
 
   useEffect(() => {

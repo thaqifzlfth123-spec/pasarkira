@@ -11,6 +11,7 @@ import {
   subscribeLang,
   subscribeTextScale,
 } from '@/lib/basket-store';
+import { useAuth } from '@/components/AuthProvider';
 import type { Lang } from '@/lib/types';
 import { useEffect, useState } from 'react';
 
@@ -30,6 +31,8 @@ const TABS = [
 export function TopNav() {
   const pathname = usePathname();
   const [lang, setLang] = useState<Lang>('ms');
+  const [avatarBroken, setAvatarBroken] = useState(false);
+  const { user, loading: authLoading } = useAuth();
 
   useEffect(() => {
     const initialLang = loadLang();
@@ -80,6 +83,43 @@ export function TopNav() {
             })}
           </ul>
         </div>
+
+        {!authLoading && (
+          <Link
+            href={user ? '/me' : '/welcome'}
+            className="flex items-center gap-2 rounded-control border border-line bg-card/90 px-3 py-1.5 text-sm font-bold text-ink transition hover:border-emerald/40 hover:text-emerald"
+          >
+            {user ? (
+              <>
+                {user.avatarUrl && !avatarBroken ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    width={24}
+                    height={24}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarBroken(true)}
+                    className="h-6 w-6 rounded-full object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald text-xs font-extrabold text-white"
+                  >
+                    {(user.name || user.email || 'P').charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <span className="max-w-[140px] truncate">{user.name.split(' ')[0]}</span>
+              </>
+            ) : (
+              <>
+                <User size={15} className="text-emerald" aria-hidden="true" />
+                <span>{t(lang, 'signInNav')}</span>
+              </>
+            )}
+          </Link>
+        )}
       </div>
     </nav>
   );

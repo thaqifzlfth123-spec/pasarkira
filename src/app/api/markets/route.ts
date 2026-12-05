@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getAuthUserFromRequest } from '@/lib/auth-server';
 import { getMarkets, insertMarket } from '@/lib/db';
 import { isNearDuplicate, haversineKm } from '@/lib/geo';
 import { isInServiceArea } from '@/lib/region';
@@ -100,6 +101,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
+    const authUser = await getAuthUserFromRequest(request);
+
     const market = await insertMarket({
       premise_code: `user-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       name: name.trim(),
@@ -112,6 +115,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       hours_json: (body.hours_json ?? {}) as Record<string, unknown>,
       status: 'pending',
       created_by: typeof body.client_hash === 'string' ? body.client_hash : undefined,
+      ...(authUser ? { created_by_user_id: authUser.id } : {}),
     });
 
     return NextResponse.json(

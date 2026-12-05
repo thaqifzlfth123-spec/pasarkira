@@ -52,6 +52,27 @@ export interface PriceReport {
   flag_count: number;
   reported_at: string;
   user_hash?: string | null;
+  user_id?: string | null;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
+export interface UserProfileRow {
+  user_id: string;
+  email: string | null;
+  full_name: string | null;
+  avatar_url: string | null;
+  favourite_market_ids: string[];
+  basket: Array<{ item_id: string; qty: number }>;
+  lang: Lang;
+  text_scale: 'normal' | 'large';
+  linked_client_hashes: string[];
+  updated_at: string;
 }
 
 export interface PriceFlag {

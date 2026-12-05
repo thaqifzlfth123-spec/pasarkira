@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Settings as SettingsIcon, Heart, ShoppingBasket, PlusCircle, ChevronRight } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Settings as SettingsIcon, Heart, ShoppingBasket, PlusCircle, ChevronRight, UserRound, LogOut, Cloud, CheckCircle2 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { OpenBadge } from '@/components/OpenBadge';
 import { FavouriteButton } from '@/components/FavouriteButton';
+import { useAuth } from '@/components/AuthProvider';
 import { t } from '@/lib/i18n';
-import { loadLang, loadBasket, subscribeLang } from '@/lib/basket-store';
+import { loadLang, loadBasket, subscribeBasket, subscribeLang } from '@/lib/basket-store';
 import { loadFavourites, subscribeFavourites } from '@/lib/favourites';
 import { loadContributions, subscribeContributions, type LocalContribution } from '@/lib/contributions';
 import { formatItemUnit } from '@/lib/catalog';
@@ -39,13 +41,17 @@ function formatWhen(iso: string, lang: Lang): string {
 }
 
 export default function MePage() {
+  const router = useRouter();
   const [lang, setLang] = useState<Lang>('ms');
   const [basketCount, setBasketCount] = useState<number | null>(null);
   const [clientId, setClientId] = useState('');
   const [favIds, setFavIds] = useState<string[]>([]);
   const [localContribs, setLocalContribs] = useState<LocalContribution[]>([]);
   const [remoteContribs, setRemoteContribs] = useState<RemoteContribution[]>([]);
+  const [avatarBroken, setAvatarBroken] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const { meta } = useMeta();
+  const { user, accessToken, syncStatus, signOut } = useAuth();
 
   useEffect(() => {
     setLang(loadLang());
@@ -53,24 +59,38 @@ export default function MePage() {
     setFavIds(loadFavourites());
     setLocalContribs(loadContributions());
 
-    import('@/lib/client-hash').then(({ clientHash }) => {
-      const hash = clientHash();
-      setClientId(hash.slice(0, 8));
-      fetch(`/api/contributions?user_hash=${encodeURIComponent(hash)}`)
-        .then((r) => (r.ok ? r.json() : { contributions: [] }))
-        .then((d: { contributions: RemoteContribution[] }) => setRemoteContribs(d.contributions ?? []))
-        .catch(() => {});
-    });
-
     const unsubLang = subscribeLang(setLang);
     const unsubFav = subscribeFavourites(setFavIds);
+    const unsubBasket = subscribeBasket((next) => setBasketCount(next.length));
     const unsubContrib = subscribeContributions(setLocalContribs);
     return () => {
       unsubLang();
       unsubFav();
+      unsubBasket();
       unsubContrib();
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    import('@/lib/client-hash').then(({ clientHash }) => {
+      if (!active) return;
+      const hash = clientHash();
+      setClientId(hash.slice(0, 8));
+      const headers: HeadersInit = accessToken
+        ? { authorization: `Bearer ${accessToken}` }
+        : {};
+      fetch(`/api/contributions?user_hash=${encodeURIComponent(hash)}`, { headers })
+        .then((r) => (r.ok ? r.json() : { contributions: [] }))
+        .then((d: { contributions: RemoteContribution[] }) => {
+          if (active) setRemoteContribs(d.contributions ?? []);
+        })
+        .catch(() => {});
+    });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, user?.id]);
 
   const favMarkets = useMemo(() => {
     const all = meta?.markets ?? [];
@@ -109,8 +129,74 @@ export default function MePage() {
     return merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [remoteContribs, localContribs, lang]);
 
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      router.replace('/welcome');
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   return (
     <AppShell title={t(lang, 'meTitle')}>
+      {/* Signed-in Google profile bar (only shown when signed in; guest entry lives on /welcome) */}
+      {user && (
+        <section className="flex flex-col gap-3 rounded-card border border-emerald/25 bg-card p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            {user.avatarUrl && !avatarBroken ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={user.avatarUrl}
+                alt={user.name}
+                width={44}
+                height={44}
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarBroken(true)}
+                className="h-11 w-11 shrink-0 rounded-full border border-line object-cover"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald text-base font-extrabold text-white"
+              >
+                {(user.name || user.email || 'P').charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="truncate text-base font-extrabold text-ink">{user.name}</p>
+                <span className="inline-flex items-center gap-1 rounded-badge bg-savings px-2 py-0.5 text-[11px] font-bold text-emerald">
+                  <CheckCircle2 size={11} aria-hidden="true" />
+                  {t(lang, 'accountConnectedBadge')}
+                </span>
+              </div>
+              {user.email && <p className="truncate text-xs font-medium text-muted">{user.email}</p>}
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
+              <Cloud size={14} className="text-emerald" aria-hidden="true" />
+              {syncStatus === 'syncing'
+                ? t(lang, 'syncStatusSyncing')
+                : syncStatus === 'error'
+                  ? t(lang, 'syncStatusError')
+                  : t(lang, 'syncStatusSynced')}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              disabled={signingOut}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-control border border-line bg-paper px-3 text-xs font-bold text-muted transition hover:border-spike/40 hover:text-spike disabled:opacity-50"
+            >
+              <LogOut size={13} aria-hidden="true" />
+              {signingOut ? t(lang, 'signingOut') : t(lang, 'signOut')}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Favourite Markets */}
       <section className="flex flex-col gap-3 rounded-card border border-line bg-card p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2">
@@ -210,8 +296,14 @@ export default function MePage() {
           </span>
         </div>
         <p className="text-xs font-medium text-muted">
-          {t(lang, 'savedLocally')}
-          {clientId ? ` · ID ${clientId}` : ''}
+          {user ? (
+            t(lang, 'syncedToGoogle')
+          ) : (
+            <>
+              {t(lang, 'savedLocally')}
+              {clientId ? ` · ID ${clientId}` : ''}
+            </>
+          )}
         </p>
         <Link
           href="/compare"
@@ -221,6 +313,22 @@ export default function MePage() {
           <ChevronRight size={14} aria-hidden="true" />
         </Link>
       </section>
+
+      {!user && (
+        <Link
+          href="/welcome?next=/me"
+          className="flex min-h-[48px] items-center justify-between gap-2 rounded-control border border-line bg-card px-4 text-sm font-bold text-ink hover:border-emerald/40"
+        >
+          <span className="inline-flex items-center gap-2">
+            <UserRound size={18} className="text-emerald" aria-hidden="true" />
+            <span>{t(lang, 'guestModeLabel')}</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-emerald">
+            {t(lang, 'switchToGoogle')}
+            <ChevronRight size={15} aria-hidden="true" />
+          </span>
+        </Link>
+      )}
 
       <Link
         href="/settings"

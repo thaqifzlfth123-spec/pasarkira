@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, MapPin } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { useAuth } from '@/components/AuthProvider';
 import { t } from '@/lib/i18n';
 import { loadLang, subscribeLang } from '@/lib/basket-store';
 import { AREAS } from '@/lib/areas';
@@ -13,6 +14,7 @@ import { isInServiceArea, KL_CENTRE } from '@/lib/region';
 import type { Lang } from '@/lib/types';
 
 export default function NewMarketPage() {
+  const { accessToken } = useAuth();
   const [lang, setLang] = useState<Lang>('ms');
   const [name, setName] = useState('');
   const [marketType, setMarketType] = useState<'pasar_basah' | 'mart'>('pasar_basah');
@@ -68,7 +70,10 @@ export default function NewMarketPage() {
     try {
       const res = await fetch('/api/markets', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+        },
         body: JSON.stringify({
           name,
           market_type: marketType,

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getAuthUserFromRequest } from '@/lib/auth-server';
 import { getBaselines, getMarkets, getLatestLiveReports, insertPriceReport } from '@/lib/db';
 import { guardReport, resolveEffectivePrice } from '@/lib/pricing';
 
@@ -61,6 +62,8 @@ export async function POST(request: Request): Promise<NextResponse> {
         ? body.client_hash.trim()
         : '';
 
+    const authUser = await getAuthUserFromRequest(request);
+
     const inserted = await insertPriceReport({
       market_id,
       item_id,
@@ -68,6 +71,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       source_type: source_type as 'still_same' | 'tap' | 'ai_snap',
       status,
       ...(userHashRaw ? { user_hash: userHashRaw } : {}),
+      ...(authUser ? { user_id: authUser.id } : {}),
     });
 
     // Immediate verdict: the reported price vs the other markets' current
