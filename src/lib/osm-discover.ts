@@ -159,12 +159,139 @@ export function parseOsmMarkets(
 
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 
+interface NominatimSearchHit {
+  place_id: number;
+  osm_type?: string;
+  osm_id?: number;
+  lat: string;
+  lon: string;
+  name?: string;
+  display_name?: string;
+  class?: string;
+  type?: string;
+  address?: Record<string, string>;
+}
+
 /**
- * Queries OpenStreetMap Overpass API (free, no API key) for wet markets and
- * supermarkets around `origin` within `radiusMeters`.
+ * Fallback discovery via OpenStreetMap Nominatim bounded search (fast, free,
+ * zero API key, works reliably from cloud serverless IPs when Overpass throttles).
+ */
+async function discoverViaNominatim(
+  origin: GeoPoint,
+  radiusMeters: number,
+  existing: ExistingMarketRef[],
+): Promise<DiscoveredMarket[]> {
+  const latDelta = Math.min(0.12, Math.max(0.03, radiusMeters / 111_000));
+  const lngDelta = latDelta;
+  const viewbox = [
+    (origin.lng - lngDelta).toFixed(4),
+    (origin.lat + latDelta).toFixed(4),
+    (origin.lng + lngDelta).toFixed(4),
+    (origin.lat - latDelta).toFixed(4),
+  ].join(',');
+
+  const queries = ['pasar', 'supermarket'];
+  const elements: OsmElement[] = [];
+
+  await Promise.all(
+    queries.map(async (q) => {
+      const url = new URL('https://nominatim.openstreetmap.org/search');
+      url.searchParams.set('q', q);
+      url.searchParams.set('format', 'jsonv2');
+      url.searchParams.set('addressdetails', '1');
+      url.searchParams.set('countrycodes', 'my');
+      url.searchParams.set('viewbox', viewbox);
+      url.searchParams.set('bounded', '1');
+      url.searchParams.set('limit', '25');
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      try {
+        const res = await fetch(url.toString(), {
+          headers: {
+            'accept-language': 'ms,en',
+            'user-agent': 'PasarKira/1.0 (https://pasarkira.vercel.app)',
+          },
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const hits = (await res.json()) as NominatimSearchHit[];
+        for (const h of hits) {
+          const lat = Number(h.lat);
+          const lon = Number(h.lon);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+          const name = (h.name || h.display_name?.split(',')[0] || '').trim();
+          if (!name) continue;
+          const isMarketplace =
+            h.type === 'marketplace' ||
+            h.class === 'amenity' ||
+            /\bpasar\s*(basah|pagi|awam|borong|harian|tani|besar)\b/i.test(name);
+          const isSupermarket =
+            h.type === 'supermarket' ||
+            h.type === 'greengrocer' ||
+            h.class === 'shop' ||
+            q === 'supermarket';
+          if (!isMarketplace && !isSupermarket) continue;
+
+          const addr = h.address ?? {};
+          elements.push({
+            id: h.osm_id ?? h.place_id,
+            type: h.osm_type === 'way' ? 'way' : 'node',
+            lat,
+            lon,
+            tags: {
+              name,
+              ...(isMarketplace ? { amenity: 'marketplace' } : { shop: 'supermarket' }),
+              ...(addr.road ? { 'addr:street': addr.road } : {}),
+              ...(addr.suburb ? { 'addr:suburb': addr.suburb } : {}),
+              ...(addr.city ?? addr.town ? { 'addr:city': addr.city ?? addr.town } : {}),
+              ...(addr.state ? { 'addr:state': addr.state } : {}),
+            },
+          });
+        }
+      } catch {
+        // ignore individual query failure
+      } finally {
+        clearTimeout(timer);
+      }
+    }),
+  );
+
+  return parseOsmMarkets(elements, origin, existing);
+}
+
+async function fetchOverpassMirror(endpoint: string, query: string): Promise<OsmElement[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'user-agent': 'PasarKira/1.0 (https://pasarkira.vercel.app)',
+      },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`Overpass ${res.status}`);
+    const data = (await res.json()) as { elements?: OsmElement[] };
+    if (!Array.isArray(data.elements) || data.elements.length === 0) {
+      throw new Error('empty');
+    }
+    return data.elements;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Queries OpenStreetMap Overpass mirrors in parallel (fast 3.5s budget) with
+ * automatic fallback to Nominatim bounded search (both 100% free, zero API key)
+ * so discovery stays fast even inside Vercel's 10s serverless timeout.
  */
 export async function discoverNearbyOsmMarkets(
   origin: GeoPoint,
@@ -173,42 +300,23 @@ export async function discoverNearbyOsmMarkets(
 ): Promise<DiscoveredMarket[]> {
   const clampedRadius = Math.min(10000, Math.max(1000, Math.round(radiusMeters)));
   const query = `
-[out:json][timeout:12];
+[out:json][timeout:6];
 (
   node["amenity"="marketplace"](around:${clampedRadius},${origin.lat},${origin.lng});
   way["amenity"="marketplace"](around:${clampedRadius},${origin.lat},${origin.lng});
   node["shop"="supermarket"](around:${clampedRadius},${origin.lat},${origin.lng});
   way["shop"="supermarket"](around:${clampedRadius},${origin.lat},${origin.lng});
 );
-out center tags 80;
+out center tags 60;
 `.trim();
 
-  let lastErr: unknown = null;
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12_000);
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/x-www-form-urlencoded;charset=UTF-8',
-          'user-agent': 'PasarKira/1.0 (KL & Selangor Wet Market Price Comparison)',
-        },
-        body: `data=${encodeURIComponent(query)}`,
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        lastErr = new Error(`Overpass HTTP ${res.status}`);
-        continue;
-      }
-      const data = (await res.json()) as { elements?: OsmElement[] };
-      return parseOsmMarkets(data.elements ?? [], origin, existing);
-    } catch (err) {
-      lastErr = err;
-    } finally {
-      clearTimeout(timer);
-    }
+  try {
+    const elements = await Promise.any(
+      OVERPASS_ENDPOINTS.map((endpoint) => fetchOverpassMirror(endpoint, query)),
+    );
+    return parseOsmMarkets(elements, origin, existing);
+  } catch {
+    // Fallback to Nominatim bounded search (fast & reliable from Vercel serverless IPs).
+    return discoverViaNominatim(origin, clampedRadius, existing);
   }
-
-  throw lastErr ?? new Error('Overpass discovery failed');
 }

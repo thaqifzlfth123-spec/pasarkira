@@ -117,9 +117,13 @@
   }
 }
 
-/* Keep Leaflet zoom controls below mobile search bar + filter chips */
+/* Keep Leaflet zoom controls below mobile search bar + filter chips (+ notice when visible) */
 .map-mobile-chrome .leaflet-top {
   top: 120px;
+}
+
+.map-mobile-chrome.has-notice .leaflet-top {
+  top: 184px;
 }
 
 /* Hide Chromium 135+ native picker-icon when using custom chevron */

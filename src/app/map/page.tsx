@@ -316,7 +316,7 @@ function MapScreen() {
         </div>
 
         <div
-          className="map-mobile-chrome absolute inset-x-0 top-0 bottom-[56px] z-0"
+          className={`map-mobile-chrome absolute inset-x-0 top-0 bottom-[56px] z-0${activeNotice ? ' has-notice' : ''}`}
           role="application"
           aria-label={t(lang, 'mapTitle')}
         >

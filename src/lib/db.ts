@@ -75,12 +75,31 @@ export async function getItems(): Promise<Item[]> {
   return (await runQuery(getClient().from('items').select('*'))) as Item[];
 }
 
+const POSTGREST_PAGE_SIZE = 1000;
+
 export async function getBaselines(marketIds: string[]): Promise<BaselinePrice[]> {
-  let q = getClient().from('baseline_prices').select('*');
-  if (marketIds.length > 0) {
-    q = q.in('market_id', marketIds) as typeof q;
+  const all: BaselinePrice[] = [];
+  for (let from = 0; ; from += POSTGREST_PAGE_SIZE) {
+    let q = getClient().from('baseline_prices').select('*');
+    if (marketIds.length > 0) {
+      q = q.in('market_id', marketIds) as typeof q;
+    }
+    const queryObj = q as typeof q & {
+      order?: (col: string, opts: { ascending: boolean }) => typeof q;
+      range?: (start: number, end: number) => typeof q;
+    };
+    const canPaginate = typeof queryObj.range === 'function';
+    if (canPaginate) {
+      if (typeof queryObj.order === 'function') {
+        q = queryObj.order('id', { ascending: true });
+      }
+      q = (q as typeof queryObj).range!(from, from + POSTGREST_PAGE_SIZE - 1);
+    }
+    const page = (await runQuery(q)) as BaselinePrice[];
+    all.push(...page);
+    if (!canPaginate || page.length < POSTGREST_PAGE_SIZE) break;
   }
-  return (await runQuery(q)) as BaselinePrice[];
+  return all;
 }
 
 export async function getLatestLiveReports(marketIds: string[]): Promise<PriceReport[]> {

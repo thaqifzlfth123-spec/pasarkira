@@ -23,6 +23,9 @@ describe('FavouriteButton sign-in gate', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Sign in with Google/i })).toBeTruthy();
     expect(loadFavourites()).toEqual([]);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('toggles favourites normally when signed in', () => {
