@@ -16,6 +16,7 @@ import {
   isGoogleAuthConfigured,
   mapSupabaseUser,
   sanitizeNextPath,
+  saveAuthNextPath,
 } from '@/lib/supabase-browser';
 import {
   SYNC_DIRTY_EVENT,
@@ -29,8 +30,9 @@ import {
   type TextScale,
 } from '@/lib/basket-store';
 import { loadFavourites, setFavourites } from '@/lib/favourites';
+import { loadBasketHistory, saveBasketHistory } from '@/lib/basket-history';
 import { clientHash } from '@/lib/client-hash';
-import type { AuthUser, Lang } from '@/lib/types';
+import type { AuthUser, BasketHistoryEntry, Lang } from '@/lib/types';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -48,6 +50,7 @@ function readGuestMode(): boolean {
 interface SyncResponse {
   favourites: string[];
   basket: BasketEntry[];
+  basketHistory?: BasketHistoryEntry[];
   lang: Lang;
   textScale: TextScale;
   updatedAt: string;
@@ -112,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           mode,
           favourites: loadFavourites(),
           basket: loadBasket(),
+          basketHistory: loadBasketHistory(),
           lang: loadLang(),
           textScale: loadTextScale(),
           clientHash: clientHash(),
@@ -127,6 +131,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (mode === 'merge') {
         setFavourites(data.favourites ?? [], 'remote');
         saveBasket(data.basket ?? [], 'remote');
+        if (Array.isArray(data.basketHistory)) {
+          saveBasketHistory(data.basketHistory, 'remote');
+        }
         if (data.lang === 'ms' || data.lang === 'en') {
           saveLang(data.lang, 'remote');
         }
@@ -247,7 +254,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { error: 'not_configured' };
     }
     const safeNext = sanitizeNextPath(nextPath ?? '/', '/');
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+    saveAuthNextPath(safeNext);
+    // Keep redirectTo free of query strings so exact-match allowlists in
+    // Supabase URL Configuration always match cleanly.
+    const redirectTo = `${window.location.origin}/auth/callback`;
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -273,6 +283,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       syncTimerRef.current = null;
     }
     await supabase.auth.signOut();
+    // Clear account-gated local caches so guest sessions never see signed-out user data.
+    setFavourites([], 'remote');
+    saveBasketHistory([], 'remote');
     accessTokenRef.current = null;
     syncedUserIdRef.current = null;
     setUser(null);

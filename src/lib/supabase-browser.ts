@@ -56,6 +56,8 @@ export function mapSupabaseUser(user: User | null | undefined): AuthUser | null 
   };
 }
 
+const AUTH_NEXT_KEY = 'pasarkira_auth_next';
+
 /** Ensure OAuth return targets stay strictly on this origin. */
 export function sanitizeNextPath(raw: string | null | undefined, fallback = '/me'): string {
   if (!raw) return fallback;
@@ -64,4 +66,25 @@ export function sanitizeNextPath(raw: string | null | undefined, fallback = '/me
     return fallback;
   }
   return trimmed;
+}
+
+/** Remember where to return after OAuth without putting query params on redirectTo. */
+export function saveAuthNextPath(path: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(AUTH_NEXT_KEY, sanitizeNextPath(path, '/'));
+  } catch {
+    // ignore storage failure
+  }
+}
+
+export function consumeAuthNextPath(fallback = '/'): string {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const stored = sessionStorage.getItem(AUTH_NEXT_KEY);
+    sessionStorage.removeItem(AUTH_NEXT_KEY);
+    return sanitizeNextPath(stored, fallback);
+  } catch {
+    return fallback;
+  }
 }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShoppingBasket, MapPin, ChevronRight, Clock, Heart } from 'lucide-react';
+import { ShoppingBasket, MapPin, ChevronRight, Clock, Heart, BookOpen } from 'lucide-react';
 import { t, tf } from '@/lib/i18n';
 import {
   loadBasket,
@@ -26,7 +26,6 @@ import { useAuth } from '@/components/AuthProvider';
 import type { Lang } from '@/lib/types';
 import type { CompareResponse } from './api/compare/route';
 import { haversineKm } from '@/lib/geo';
-import { reverseGeocode } from '@/lib/reverse-geocode';
 
 /** Only markets within this distance of the user are shown as "nearby". */
 const MAX_DISTANCE_KM = 8.8;
@@ -69,7 +68,16 @@ export default function Home() {
   const { meta, items } = useMeta();
 
   // First-page gate: outside entry page (/welcome) lets users choose Google or guest.
+  // If Supabase redirected an OAuth callback (?code=... or ?error=...) to root,
+  // forward directly to /auth/callback instead of bouncing to /welcome.
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.has('code') || qs.has('error') || qs.has('error_description')) {
+        router.replace(`/auth/callback${window.location.search}${window.location.hash}`);
+        return;
+      }
+    }
     if (entryReady && !user && !guestMode) {
       router.replace('/welcome');
     }
@@ -227,6 +235,13 @@ export default function Home() {
             <MapPin size={20} aria-hidden="true" />
             {t(lang, 'homeExplore')}
           </Link>
+          <Link
+            href="/catalogue"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-control border border-line bg-card px-5 text-base font-bold text-emerald transition hover:border-emerald/40 active:scale-[0.98] sm:w-auto"
+          >
+            <BookOpen size={19} aria-hidden="true" />
+            {t(lang, 'catalogueLink')}
+          </Link>
         </div>
       </section>
 
@@ -286,8 +301,8 @@ export default function Home() {
         ))}
       </section>
 
-      {/* Favourite markets quick strip */}
-      {favMarkets.length > 0 && (
+      {/* Favourite markets quick strip (signed-in users only) */}
+      {user && favMarkets.length > 0 && (
         <section>
           <div className="mb-2.5 flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-lg font-bold">

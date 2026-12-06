@@ -230,18 +230,33 @@ export async function getUserProfile(userId: string): Promise<UserProfileRow | n
 export async function upsertUserProfile(
   profile: Omit<UserProfileRow, 'updated_at'> & { updated_at?: string },
 ): Promise<UserProfileRow> {
-  const payload = {
+  const payload: Record<string, unknown> = {
     ...profile,
     updated_at: profile.updated_at ?? new Date().toISOString(),
   };
-  const data = (await runQuery(
-    getClient()
-      .from('user_profiles')
-      .upsert(payload, { onConflict: 'user_id' })
-      .select('*')
-      .single(),
-  )) as UserProfileRow;
-  return data;
+  try {
+    const data = (await runQuery(
+      getClient()
+        .from('user_profiles')
+        .upsert(payload, { onConflict: 'user_id' })
+        .select('*')
+        .single(),
+    )) as UserProfileRow;
+    return data;
+  } catch (err) {
+    if ('basket_history' in payload && isMissingColumnError(err)) {
+      delete payload.basket_history;
+      const data = (await runQuery(
+        getClient()
+          .from('user_profiles')
+          .upsert(payload, { onConflict: 'user_id' })
+          .select('*')
+          .single(),
+      )) as UserProfileRow;
+      return data;
+    }
+    throw err;
+  }
 }
 
 export async function insertPriceFlag(

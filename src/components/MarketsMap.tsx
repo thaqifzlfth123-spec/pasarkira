@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useMap, MapContainer, TileLayer, Marker, Popup, ZoomControl } from 'react-leaflet';
+import { useMap, MapContainer, TileLayer, Marker, Popup, ZoomControl, Circle } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import Link from 'next/link';
@@ -48,6 +48,21 @@ function pinIcon(status: string, marketType: string): L.DivIcon {
   });
 }
 
+function userPinIcon(): L.DivIcon {
+  // Unmistakable blue GPS pinpoint beacon with soft pulsing ring.
+  return L.divIcon({
+    className: 'pk-user-pin',
+    html: `
+      <div style="position:relative;width:32px;height:32px;display:flex;align-items:center;justify-content:center" aria-label="User location">
+        <span class="pk-user-pulse" style="position:absolute;width:24px;height:24px;border-radius:9999px;background:rgba(37,99,235,0.35)"></span>
+        <span style="position:relative;width:16px;height:16px;border-radius:9999px;background:#2563EB;border:3px solid #ffffff;box-shadow:0 2px 8px rgba(37,99,235,0.55)"></span>
+      </div>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+    popupAnchor: [0, -16],
+  });
+}
+
 function MapRefly({ center }: { center: GeoPoint }) {
   const map = useMap();
   useEffect(() => {
@@ -62,16 +77,29 @@ function MapRefly({ center }: { center: GeoPoint }) {
  */
 export function MarketsMap({
   center,
+  userPosition,
+  userLabel,
+  userPositionSource = 'default',
+  radiusKm,
   markets,
   lang,
   onSelectMarket,
 }: {
   center: GeoPoint;
+  userPosition?: GeoPoint | null;
+  userLabel?: string | null;
+  userPositionSource?: 'gps' | 'manual' | 'default';
+  radiusKm?: number | null;
   markets: MapMarket[];
   lang: Lang;
   onSelectMarket?: (id: string) => void;
 }) {
   const pins = markets.filter((m) => m.lat != null && m.lng != null);
+  const activeUserPin = userPosition ?? center;
+  const userSubLabel =
+    userLabel ??
+    (userPositionSource === 'default' ? t(lang, 'mapAreaFallback') : t(lang, 'klSelangor'));
+
   return (
     <div className="isolate h-full w-full">
       <MapContainer center={[center.lat, center.lng]} zoom={13} style={{ height: '100%', width: '100%' }} zoomControl={false}>
@@ -81,6 +109,37 @@ export function MarketsMap({
         />
         <ZoomControl position="topright" />
         <MapRefly center={center} />
+
+        {/* Subtle radius boundary around user's active position */}
+        {radiusKm != null && radiusKm > 0 && (
+          <Circle
+            center={[activeUserPin.lat, activeUserPin.lng]}
+            radius={radiusKm * 1000}
+            pathOptions={{
+              color: '#2563EB',
+              weight: 1.5,
+              opacity: 0.35,
+              dashArray: '6 6',
+              fillColor: '#2563EB',
+              fillOpacity: 0.04,
+            }}
+          />
+        )}
+
+        {/* User location pinpoint indicator */}
+        <Marker
+          position={[activeUserPin.lat, activeUserPin.lng]}
+          icon={userPinIcon()}
+          zIndexOffset={1000}
+        >
+          <Popup>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-extrabold text-ink">{t(lang, 'yourLocationPin')}</span>
+              <span className="text-xs font-medium text-muted">{userSubLabel}</span>
+            </div>
+          </Popup>
+        </Marker>
+
         {pins.map((m) => (
           <Marker
             key={m.id}

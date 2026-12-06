@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Camera } from 'lucide-react';
+import { Camera, ImagePlus, Sparkles } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/components/AuthProvider';
 import { t } from '@/lib/i18n';
@@ -10,6 +10,7 @@ import { loadLang, subscribeLang } from '@/lib/basket-store';
 import { findMatchingCatalogItem, formatItemUnit } from '@/lib/catalog';
 import { clientHash } from '@/lib/client-hash';
 import { recordContribution } from '@/lib/contributions';
+import { parsePriceTagText } from '@/lib/price-tag-parser';
 import type { EffectiveBadge, ItemCategory, Lang } from '@/lib/types';
 import type { CompareResponse } from '@/app/api/compare/route';
 import { MarketItemPicker } from '@/components/MarketItemPicker';
@@ -69,8 +70,10 @@ function SnapScreen() {
     sourceMonth?: string;
   } | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [scanStage, setScanStage] = useState<'ai' | 'ocr' | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedTag | null>(null);
+  const [parsedVia, setParsedVia] = useState<'ai' | 'ocr' | null>(null);
   const [scanFailed, setScanFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(false);
@@ -128,33 +131,62 @@ function SnapScreen() {
     return () => controller.abort();
   }, [marketId, itemCode, items]);
 
+  const applyParsedTag = useCallback(
+    (tag: ParsedTag, via: 'ai' | 'ocr') => {
+      setParsed(tag);
+      setParsedVia(via);
+      const detectedPrice = Math.round(tag.price_rm * 100) / 100;
+      setRm(detectedPrice);
+      setPriceText(detectedPrice.toFixed(2));
+      const matched = findMatchingCatalogItem(items, tag.item);
+      if (matched && matched.item_code !== itemCode) {
+        skipNextRefPrefill.current = true;
+        setItemCode(matched.item_code);
+      }
+    },
+    [items, itemCode],
+  );
+
   const snap = useCallback(
     async (file: File) => {
       setScanning(true);
+      setScanStage('ai');
       setScanFailed(false);
       setSubmitError(false);
       setOutcome(null);
       setParsed(null);
+      setParsedVia(null);
       try {
         const dataUrl = await compressToDataUrl(file);
         setPhoto(dataUrl);
-        const res = await fetch('/api/scan-price', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ photo_base64: dataUrl.split(',')[1] }),
-        });
-        if (!res.ok) throw new Error('scan failed');
-        const body = (await res.json()) as { parsed: ParsedTag | null; fallback: boolean };
-        if (body.parsed) {
-          setParsed(body.parsed);
-          const detectedPrice = Math.round(body.parsed.price_rm * 100) / 100;
-          setRm(detectedPrice);
-          setPriceText(detectedPrice.toFixed(2));
-          const matched = findMatchingCatalogItem(items, body.parsed.item);
-          if (matched && matched.item_code !== itemCode) {
-            skipNextRefPrefill.current = true;
-            setItemCode(matched.item_code);
+        let serverParsed: ParsedTag | null = null;
+        try {
+          const res = await fetch('/api/scan-price', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ photo_base64: dataUrl.split(',')[1] }),
+          });
+          if (res.ok) {
+            const body = (await res.json()) as { parsed: ParsedTag | null; fallback: boolean };
+            serverParsed = body.parsed;
           }
+        } catch {
+          // Fall through to on-device OCR.
+        }
+
+        if (serverParsed) {
+          applyParsedTag(serverParsed, 'ai');
+          return;
+        }
+
+        // On-device OCR fallback (Tesseract.js, loaded lazily only when needed)
+        // so Snap works immediately even when no server AI vision key is configured.
+        setScanStage('ocr');
+        const tesseract = await import('tesseract.js');
+        const ocr = await tesseract.recognize(dataUrl, 'eng');
+        const localTag = parsePriceTagText(ocr.data?.text ?? '');
+        if (localTag) {
+          applyParsedTag(localTag, 'ocr');
         } else {
           setScanFailed(true);
         }
@@ -162,9 +194,10 @@ function SnapScreen() {
         setScanFailed(true);
       } finally {
         setScanning(false);
+        setScanStage(null);
       }
     },
-    [items, itemCode],
+    [applyParsedTag],
   );
 
   const onPriceInputChange = (raw: string) => {
@@ -245,23 +278,43 @@ function SnapScreen() {
     <AppShell title={t(lang, 'navSnap')}>
       <section className="flex flex-col gap-4 rounded-card border border-line bg-card p-4 shadow-sm">
         <p className="text-[14px] font-medium text-muted">{t(lang, 'scanHint')}</p>
-        <label className="flex min-h-[48px] items-center justify-center gap-2 rounded-control bg-terracotta text-[16px] font-bold text-white transition active:scale-[0.98]">
-          <Camera size={18} aria-hidden="true" />
-          {t(lang, 'scanTitle')}
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="sr-only"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) snap(file);
-            }}
-          />
-        </label>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="flex min-h-[48px] items-center justify-center gap-2 rounded-control bg-terracotta px-3 text-[15px] font-bold text-white transition active:scale-[0.98]">
+            <Camera size={18} aria-hidden="true" />
+            {t(lang, 'snapCameraBtn')}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void snap(file);
+              }}
+            />
+          </label>
+          <label className="flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line bg-paper px-3 text-[15px] font-bold text-ink transition hover:border-emerald/40 active:scale-[0.98]">
+            <ImagePlus size={18} aria-hidden="true" className="text-emerald" />
+            {t(lang, 'snapGalleryBtn')}
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void snap(file);
+              }}
+            />
+          </label>
+        </div>
         {scanning && (
-          <p role="status" className="text-[14px] font-medium text-muted">
-            {t(lang, 'scanUploading')}
+          <p role="status" className="flex items-center gap-2 text-[14px] font-semibold text-emerald">
+            <Spinner size={16} />
+            <span>
+              {scanStage === 'ocr' ? t(lang, 'snapLocalOcrStatus') : t(lang, 'scanUploading')}
+            </span>
           </p>
         )}
         {photo && (
@@ -283,7 +336,15 @@ function SnapScreen() {
 
       {parsed && (
         <section className="flex flex-col gap-2 rounded-card border border-emerald/40 bg-savings/50 p-4">
-          <h2 className="text-[18px] font-bold text-emerald">{t(lang, 'snapConfirmTitle')}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[18px] font-bold text-emerald">{t(lang, 'snapConfirmTitle')}</h2>
+            {parsedVia && (
+              <span className="inline-flex items-center gap-1 rounded-badge bg-card px-2.5 py-0.5 text-[11px] font-bold text-emerald">
+                <Sparkles size={12} aria-hidden="true" />
+                {parsedVia === 'ocr' ? t(lang, 'snapLocalOcrBadge') : t(lang, 'snapAiBadge')}
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-1 gap-1 text-[15px]">
             <p>
               <span className="font-bold">{t(lang, 'snapItemLabel')}:</span> {parsed.item}

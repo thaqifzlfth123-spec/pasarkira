@@ -206,3 +206,22 @@ select.appearance-none::picker-icon {
 .pk-fade-in {
   animation: pk-fade-in 240ms ease-out both;
 }
+
+@keyframes pk-pulse-ring {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.pk-user-pulse {
+  animation: pk-pulse-ring 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}

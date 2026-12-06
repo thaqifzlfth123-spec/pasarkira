@@ -1,5 +1,6 @@
 import type { BasketEntry, TextScale } from './basket-store';
-import type { Lang } from './types';
+import { sanitizeHistoryList } from './basket-history';
+import type { BasketHistoryEntry, Lang } from './types';
 
 export function sanitizeFavourites(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
@@ -60,6 +61,17 @@ export function mergeBaskets(remote: BasketEntry[], local: BasketEntry[]): Baske
   return Array.from(merged.entries())
     .slice(0, 100)
     .map(([item_id, qty]) => ({ item_id, qty }));
+}
+
+export function sanitizeBasketHistory(input: unknown): BasketHistoryEntry[] {
+  return sanitizeHistoryList(input);
+}
+
+export function mergeBasketHistory(
+  remote: BasketHistoryEntry[],
+  local: BasketHistoryEntry[],
+): BasketHistoryEntry[] {
+  return sanitizeHistoryList([...sanitizeHistoryList(remote), ...sanitizeHistoryList(local)]);
 }
 
 export function mergeClientHashes(existing: unknown, candidate: unknown): string[] {

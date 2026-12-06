@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ShoppingBasket, SearchX, RotateCcw } from 'lucide-react';
+import { ShoppingBasket, SearchX, RotateCcw, BookmarkCheck, BookmarkPlus, Lock } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import {
   DEFAULT_BASKET_CODES,
@@ -14,6 +14,8 @@ import {
   subscribeLang,
   type BasketEntry,
 } from '@/lib/basket-store';
+import { addBasketHistoryEntry } from '@/lib/basket-history';
+import { useAuth } from '@/components/AuthProvider';
 import { CATALOG_BY_CODE, formatItemUnit } from '@/lib/catalog';
 import {
   DEFAULT_COMPARE_FILTERS,
@@ -48,8 +50,10 @@ import { BottomNav } from '@/components/BottomNav';
  * By Item matrix, all driven by the currently filtered markets.
  */
 export default function ComparePage() {
+  const { user } = useAuth();
   const [lang, setLang] = useState<Lang>('ms');
   const [basket, setBasket] = useState<BasketEntry[]>([]);
+  const [savedHistoryToast, setSavedHistoryToast] = useState(false);
   const [data, setData] = useState<CompareResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
@@ -164,9 +168,10 @@ export default function ComparePage() {
     () => (data ? withDistances(data.markets, pos) : []),
     [data, pos],
   );
+  const activeFavourites = useMemo(() => (user ? favourites : []), [user, favourites]);
   const filtered = useMemo(
-    () => applyCompareFilters(marketsWithDistance, filters, { favourites, now }),
-    [marketsWithDistance, filters, favourites, now],
+    () => applyCompareFilters(marketsWithDistance, filters, { favourites: activeFavourites, now }),
+    [marketsWithDistance, filters, activeFavourites, now],
   );
   const summary = useMemo(() => summarizeMarkets(filtered), [filtered]);
   const heroBest = summary.best;
@@ -373,7 +378,36 @@ export default function ComparePage() {
                 originLabel={originLabel}
               />
 
-              {filtered.length === 0 ? (
+              {filters.scope === 'favourites' && !user ? (
+                <div
+                  className="flex flex-col items-center gap-3 rounded-card border border-line bg-card p-8 text-center shadow-sm"
+                  role="status"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-savings text-emerald">
+                    <Lock size={22} aria-hidden="true" />
+                  </div>
+                  <h2 className="text-lg font-extrabold text-ink">{t(lang, 'signInRequiredTitle')}</h2>
+                  <p className="max-w-sm text-sm font-medium text-muted">
+                    {t(lang, 'favouriteFilterGuestHint')}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Link
+                      href="/welcome?next=/compare"
+                      className="inline-flex h-12 items-center gap-2 rounded-full bg-emerald px-6 text-sm font-bold text-white shadow-sm hover:bg-emerald-hover"
+                    >
+                      {t(lang, 'switchToGoogle')}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="inline-flex h-12 items-center gap-1.5 rounded-full border border-line bg-paper px-4 text-sm font-bold text-muted hover:text-ink"
+                    >
+                      <RotateCcw size={15} aria-hidden="true" />
+                      {t(lang, 'resetFilters')}
+                    </button>
+                  </div>
+                </div>
+              ) : filtered.length === 0 ? (
                 <div
                   className="flex flex-col items-center gap-3 rounded-card border border-line bg-card p-8 text-center shadow-sm"
                   role="status"
@@ -421,18 +455,50 @@ export default function ComparePage() {
                     hideSavingsBanner={Boolean(heroBest)}
                   />
 
-                  <div className="mt-2 flex gap-3">
+                  <div className="mt-2 flex flex-wrap gap-2.5">
+                    {user ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addBasketHistoryEntry({
+                            items: basket,
+                            bestMarketName: heroBest?.name ?? null,
+                            bestTotalRm: heroBest?.basket_total_rm ?? null,
+                          });
+                          setSavedHistoryToast(true);
+                          setTimeout(() => setSavedHistoryToast(false), 2500);
+                        }}
+                        className="flex h-12 flex-1 min-w-[160px] items-center justify-center gap-1.5 rounded-full border border-emerald/40 bg-savings px-4 text-sm font-bold text-emerald transition hover:bg-emerald hover:text-white active:scale-[0.98]"
+                      >
+                        {savedHistoryToast ? (
+                          <BookmarkCheck size={17} aria-hidden="true" />
+                        ) : (
+                          <BookmarkPlus size={17} aria-hidden="true" />
+                        )}
+                        {savedHistoryToast
+                          ? t(lang, 'savedBasketHistory')
+                          : t(lang, 'saveBasketHistory')}
+                      </button>
+                    ) : (
+                      <Link
+                        href="/welcome?next=/compare"
+                        className="flex h-12 flex-1 min-w-[160px] items-center justify-center gap-1.5 rounded-full border border-line bg-paper px-4 text-sm font-bold text-muted transition hover:border-emerald/40 hover:text-emerald"
+                      >
+                        <Lock size={15} aria-hidden="true" />
+                        {t(lang, 'saveBasketHistory')}
+                      </Link>
+                    )}
                     <a
                       href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex h-12 flex-1 items-center justify-center rounded-full bg-emerald px-3 text-center text-sm font-bold text-white shadow-sm transition-all duration-150 hover:bg-emerald-hover active:scale-[0.98] sm:text-base focus-visible:ring-2 focus-visible:ring-emerald/40"
+                      className="flex h-12 flex-1 min-w-[160px] items-center justify-center rounded-full bg-emerald px-3 text-center text-sm font-bold text-white shadow-sm transition-all duration-150 hover:bg-emerald-hover active:scale-[0.98] sm:text-base focus-visible:ring-2 focus-visible:ring-emerald/40"
                     >
                       {t(lang, 'shareWhatsapp')}
                     </a>
                     <Link
                       href="/update"
-                      className="flex h-12 flex-1 items-center justify-center rounded-full border border-terracotta bg-card px-3 text-center text-sm font-bold text-terracotta transition-all duration-150 hover:bg-terracotta-tint active:scale-[0.98] sm:text-base focus-visible:ring-2 focus-visible:ring-emerald/40"
+                      className="flex h-12 flex-1 min-w-[140px] items-center justify-center rounded-full border border-terracotta bg-card px-3 text-center text-sm font-bold text-terracotta transition-all duration-150 hover:bg-terracotta-tint active:scale-[0.98] sm:text-base focus-visible:ring-2 focus-visible:ring-emerald/40"
                     >
                       {t(lang, 'updatePrice')}
                     </Link>

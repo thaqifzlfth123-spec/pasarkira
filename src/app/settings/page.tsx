@@ -19,6 +19,7 @@ import {
 } from '@/lib/basket-store';
 import { AREAS, findArea } from '@/lib/areas';
 import { loadLocation, saveLocation, type LocationSetting } from '@/lib/location-store';
+import { useUserPosition } from '@/lib/use-user-position';
 import type { Lang } from '@/lib/types';
 
 type Perm = 'granted' | 'denied' | 'prompt' | 'unknown';
@@ -82,6 +83,7 @@ export default function SettingsPage() {
   const [perm, setPerm] = useState<Perm>('unknown');
   const [location, setLocation] = useState<LocationSetting>({ mode: 'auto' });
   const [signingOut, setSigningOut] = useState(false);
+  const { label: detectedLabel, source: posSource, outOfArea, ready: posReady } = useUserPosition();
 
   useEffect(() => {
     setLang(loadLang());
@@ -240,6 +242,21 @@ export default function SettingsPage() {
         {location.mode === 'auto' ? (
           <>
             <p className="text-[15px] font-medium">{permLabel[perm]}</p>
+            <div className="rounded-control border border-line bg-paper px-3 py-2.5 text-sm">
+              <span className="font-semibold text-muted">{t(lang, 'settingsDetectedArea')}: </span>
+              <span className="font-bold text-ink">
+                {!posReady
+                  ? t(lang, 'settingsDetecting')
+                  : outOfArea
+                    ? t(lang, 'mapAreaFallback')
+                    : detectedLabel ?? (posSource === 'gps' ? t(lang, 'settingsDetecting') : t(lang, 'mapAreaFallback'))}
+              </span>
+              {outOfArea && (
+                <p className="mt-1 text-xs font-semibold text-high">
+                  {t(lang, 'outOfAreaNotice')}
+                </p>
+              )}
+            </div>
             <p className="text-[14px] font-medium text-muted">{s.locAutoNote}</p>
             {perm !== 'granted' && perm !== 'denied' && (
               <button

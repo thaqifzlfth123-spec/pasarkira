@@ -4,11 +4,21 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
-import { getBrowserSupabase, sanitizeNextPath } from '@/lib/supabase-browser';
+import {
+  consumeAuthNextPath,
+  getBrowserSupabase,
+  sanitizeNextPath,
+} from '@/lib/supabase-browser';
 import { loadLang, subscribeLang } from '@/lib/basket-store';
 import { t } from '@/lib/i18n';
 import { Spinner } from '@/components/LoadingState';
 import type { Lang } from '@/lib/types';
+
+function readHashError(): string | null {
+  if (typeof window === 'undefined' || !window.location.hash) return null;
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  return hashParams.get('error_description') ?? hashParams.get('error');
+}
 
 function AuthCallbackContent() {
   const router = useRouter();
@@ -26,8 +36,9 @@ function AuthCallbackContent() {
     if (handledRef.current) return;
     handledRef.current = true;
 
-    const safeNext = sanitizeNextPath(params.get('next'), '/');
-    const oauthError = params.get('error_description') ?? params.get('error');
+    const queryNext = params.get('next');
+    const safeNext = queryNext ? sanitizeNextPath(queryNext, '/') : consumeAuthNextPath('/');
+    const oauthError = params.get('error_description') ?? params.get('error') ?? readHashError();
     if (oauthError) {
       setErrorMsg(oauthError);
       return;
@@ -40,22 +51,40 @@ function AuthCallbackContent() {
     }
 
     const code = params.get('code');
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      router.replace(safeNext);
+    };
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) finish();
+    });
 
     async function completeAuth() {
       if (!supabase) return;
-      // With detectSessionInUrl: true, getSession() automatically completes PKCE
-      // or implicit callback parsing in @supabase/supabase-js v2.
+      // With detectSessionInUrl: true, getSession() awaits Supabase's internal
+      // PKCE or implicit URL initialization first so we never double-exchange.
       const { data: initial, error: initialErr } = await supabase.auth.getSession();
       if (initial.session) {
-        router.replace(safeNext);
+        finish();
         return;
       }
 
-      if (code) {
+      if (code && !settled) {
         const { data: exchanged, error: exchangeErr } =
           await supabase.auth.exchangeCodeForSession(code);
         if (exchanged.session) {
-          router.replace(safeNext);
+          finish();
+          return;
+        }
+        // Re-check session in case detectSessionInUrl already consumed the code.
+        const { data: recheck } = await supabase.auth.getSession();
+        if (recheck.session) {
+          finish();
           return;
         }
         if (exchangeErr) {
@@ -69,10 +98,14 @@ function AuthCallbackContent() {
         return;
       }
 
-      router.replace(safeNext);
+      finish();
     }
 
     void completeAuth();
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, [params, router]);
 
   if (errorMsg) {

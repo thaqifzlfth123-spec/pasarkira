@@ -12,9 +12,9 @@ import { POST } from './route';
 import { getBaselines, getMarkets, insertPriceReport, getLatestLiveReports } from '@/lib/db';import type { BaselinePrice, Market } from '@/lib/types';
 
 const markets: Market[] = [
-  { id: 'p1', premise_code: 'PB01', name: 'Pasar A', market_type: 'pasar_basah', district: 'WP KL', address: '' },
-  { id: 'p2', premise_code: 'PB02', name: 'Pasar B', market_type: 'pasar_basah', district: 'WP KL', address: '' },
-  { id: 'm1', premise_code: 'MT01', name: 'Mart C', market_type: 'mart', district: 'WP KL', address: '' },
+  { id: 'p1', premise_code: 'PB01', name: 'Pasar A', market_type: 'pasar_basah', market_subtype: null, district: 'WP KL', address: '', lat: 3.15, lng: 101.69, hours_json: {}, status: 'active', confirm_count: 0 },
+  { id: 'p2', premise_code: 'PB02', name: 'Pasar B', market_type: 'pasar_basah', market_subtype: null, district: 'WP KL', address: '', lat: 3.16, lng: 101.7, hours_json: {}, status: 'active', confirm_count: 0 },
+  { id: 'm1', premise_code: 'MT01', name: 'Mart C', market_type: 'mart', market_subtype: 'supermarket', district: 'WP KL', address: '', lat: 3.14, lng: 101.68, hours_json: {}, status: 'active', confirm_count: 0 },
 ];
 
 function base(marketId: string, median: number): BaselinePrice {

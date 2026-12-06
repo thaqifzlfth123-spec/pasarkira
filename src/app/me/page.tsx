@@ -3,18 +3,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Settings as SettingsIcon, Heart, ShoppingBasket, PlusCircle, ChevronRight, UserRound, LogOut, Cloud, CheckCircle2 } from 'lucide-react';
+import { Settings as SettingsIcon, Heart, ShoppingBasket, PlusCircle, ChevronRight, UserRound, LogOut, Cloud, CheckCircle2, Lock, History, Trash2, RotateCcw } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { OpenBadge } from '@/components/OpenBadge';
 import { FavouriteButton } from '@/components/FavouriteButton';
 import { useAuth } from '@/components/AuthProvider';
 import { t } from '@/lib/i18n';
-import { loadLang, loadBasket, subscribeBasket, subscribeLang } from '@/lib/basket-store';
+import { loadLang, loadBasket, saveBasket, subscribeBasket, subscribeLang } from '@/lib/basket-store';
 import { loadFavourites, subscribeFavourites } from '@/lib/favourites';
+import {
+  deleteBasketHistoryEntry,
+  loadBasketHistory,
+  subscribeBasketHistory,
+} from '@/lib/basket-history';
 import { loadContributions, subscribeContributions, type LocalContribution } from '@/lib/contributions';
 import { formatItemUnit } from '@/lib/catalog';
 import { useMeta } from '@/lib/use-meta';
-import type { Lang } from '@/lib/types';
+import type { BasketHistoryEntry, Lang } from '@/lib/types';
 
 interface RemoteContribution {
   id: string;
@@ -46,6 +51,7 @@ export default function MePage() {
   const [basketCount, setBasketCount] = useState<number | null>(null);
   const [clientId, setClientId] = useState('');
   const [favIds, setFavIds] = useState<string[]>([]);
+  const [basketHistory, setBasketHistory] = useState<BasketHistoryEntry[]>([]);
   const [localContribs, setLocalContribs] = useState<LocalContribution[]>([]);
   const [remoteContribs, setRemoteContribs] = useState<RemoteContribution[]>([]);
   const [avatarBroken, setAvatarBroken] = useState(false);
@@ -57,15 +63,18 @@ export default function MePage() {
     setLang(loadLang());
     setBasketCount(loadBasket().length);
     setFavIds(loadFavourites());
+    setBasketHistory(loadBasketHistory());
     setLocalContribs(loadContributions());
 
     const unsubLang = subscribeLang(setLang);
     const unsubFav = subscribeFavourites(setFavIds);
+    const unsubHistory = subscribeBasketHistory(setBasketHistory);
     const unsubBasket = subscribeBasket((next) => setBasketCount(next.length));
     const unsubContrib = subscribeContributions(setLocalContribs);
     return () => {
       unsubLang();
       unsubFav();
+      unsubHistory();
       unsubBasket();
       unsubContrib();
     };
@@ -197,17 +206,35 @@ export default function MePage() {
         </section>
       )}
 
-      {/* Favourite Markets */}
+      {/* Favourite Markets (requires Google sign-in) */}
       <section className="flex flex-col gap-3 rounded-card border border-line bg-card p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-[19px] font-bold">
             <Heart size={18} className="fill-terracotta text-terracotta" aria-hidden="true" />
             {t(lang, 'favouritesTitle')}
           </h2>
-          <span className="rm-nums text-sm font-bold text-muted">{favMarkets.length}</span>
+          {user ? (
+            <span className="rm-nums text-sm font-bold text-muted">{favMarkets.length}</span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-badge bg-paper px-2 py-0.5 text-[11px] font-bold text-muted">
+              <Lock size={11} aria-hidden="true" />
+              {t(lang, 'signInNav')}
+            </span>
+          )}
         </div>
 
-        {favMarkets.length === 0 ? (
+        {!user ? (
+          <div className="flex flex-col gap-3 rounded-control border border-dashed border-line bg-paper/70 p-3.5">
+            <p className="text-sm font-medium text-muted">{t(lang, 'favouriteSignInHint')}</p>
+            <Link
+              href="/welcome?next=/me"
+              className="flex min-h-[44px] items-center justify-center gap-2 rounded-control bg-emerald px-4 text-sm font-bold text-white hover:bg-emerald-hover"
+            >
+              <Lock size={15} aria-hidden="true" />
+              {t(lang, 'switchToGoogle')}
+            </Link>
+          </div>
+        ) : favMarkets.length === 0 ? (
           <p className="text-sm font-medium text-muted">{t(lang, 'favouritesEmpty')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -228,6 +255,99 @@ export default function MePage() {
                 <FavouriteButton marketId={m.id} lang={lang} />
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Past Basket History (requires Google sign-in) */}
+      <section className="flex flex-col gap-3 rounded-card border border-line bg-card p-4 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-[19px] font-bold">
+            <History size={18} className="text-emerald" aria-hidden="true" />
+            {t(lang, 'basketHistoryTitle')}
+          </h2>
+          {user ? (
+            <span className="rm-nums text-sm font-bold text-muted">{basketHistory.length}</span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-badge bg-paper px-2 py-0.5 text-[11px] font-bold text-muted">
+              <Lock size={11} aria-hidden="true" />
+              {t(lang, 'signInNav')}
+            </span>
+          )}
+        </div>
+
+        {!user ? (
+          <div className="flex flex-col gap-3 rounded-control border border-dashed border-line bg-paper/70 p-3.5">
+            <p className="text-sm font-medium text-muted">{t(lang, 'basketHistorySignInHint')}</p>
+            <Link
+              href="/welcome?next=/me"
+              className="flex min-h-[44px] items-center justify-center gap-2 rounded-control bg-emerald px-4 text-sm font-bold text-white hover:bg-emerald-hover"
+            >
+              <Lock size={15} aria-hidden="true" />
+              {t(lang, 'switchToGoogle')}
+            </Link>
+          </div>
+        ) : basketHistory.length === 0 ? (
+          <p className="text-sm font-medium text-muted">{t(lang, 'basketHistoryEmpty')}</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {basketHistory.slice(0, 10).map((entry) => {
+              const totalUnits = entry.items.reduce((s, i) => s + i.qty, 0);
+              const itemNames = entry.items
+                .slice(0, 3)
+                .map((b) => {
+                  const found = meta?.items.find((i) => i.id === b.item_id);
+                  return found ? (lang === 'ms' ? found.name_bm : found.name_en) : null;
+                })
+                .filter(Boolean)
+                .join(', ');
+              return (
+                <li
+                  key={entry.id}
+                  className="flex flex-col gap-2 rounded-control border border-line bg-paper/60 p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-ink">
+                        {totalUnits} {t(lang, 'itemsCount')}
+                        {entry.bestMarketName ? ` · ${entry.bestMarketName}` : ''}
+                      </p>
+                      <p className="truncate text-xs font-medium text-muted">
+                        {itemNames ? `${itemNames} · ` : ''}
+                        {formatWhen(entry.savedAt, lang)}
+                      </p>
+                    </div>
+                    {entry.bestTotalRm != null && (
+                      <span className="rm-nums shrink-0 whitespace-nowrap text-sm font-extrabold text-emerald">
+                        RM {entry.bestTotalRm.toFixed(2)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        saveBasket(entry.items);
+                        router.push('/compare');
+                      }}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control bg-emerald px-3 text-xs font-bold text-white hover:bg-emerald-hover"
+                    >
+                      <RotateCcw size={13} aria-hidden="true" />
+                      {t(lang, 'loadPastBasket')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBasketHistory(deleteBasketHistoryEntry(entry.id))}
+                      aria-label={t(lang, 'deletePastBasket')}
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-control border border-line bg-card px-2.5 text-xs font-bold text-muted hover:border-spike/40 hover:text-spike"
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      {t(lang, 'deletePastBasket')}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

@@ -62,6 +62,14 @@ export interface AuthUser {
   avatarUrl: string | null;
 }
 
+export interface BasketHistoryEntry {
+  id: string;
+  savedAt: string;
+  items: Array<{ item_id: string; qty: number }>;
+  bestMarketName?: string | null;
+  bestTotalRm?: number | null;
+}
+
 export interface UserProfileRow {
   user_id: string;
   email: string | null;
@@ -69,6 +77,7 @@ export interface UserProfileRow {
   avatar_url: string | null;
   favourite_market_ids: string[];
   basket: Array<{ item_id: string; qty: number }>;
+  basket_history?: BasketHistoryEntry[];
   lang: Lang;
   text_scale: 'normal' | 'large';
   linked_client_hashes: string[];

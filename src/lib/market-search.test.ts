@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { filterMarkets } from './market-search';
+import { filterMarkets, type SearchableMarket } from './market-search';
 
-const markets = [
+const markets: SearchableMarket[] = [
   { id: 'm1', name: 'Pasar Chow Kit', status: 'active', lat: 3.15, lng: 101.69, market_type: 'pasar_basah', market_subtype: null, address: '' },
   { id: 'm2', name: 'Pasar Sentul', status: 'active', lat: 3.17, lng: 101.69, market_type: 'pasar_basah', market_subtype: null, address: '' },
   { id: 'm3', name: 'Mart KL', status: 'pending', lat: 3.16, lng: 101.68, market_type: 'mart', market_subtype: 'mini_mart', address: '' },

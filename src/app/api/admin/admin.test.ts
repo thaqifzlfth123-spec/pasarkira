@@ -27,7 +27,20 @@ function report(over: Partial<PriceReport>): PriceReport {
 }
 
 const markets: Market[] = [
-  { id: 'm1', premise_code: 'PB01', name: 'Pasar A', market_type: 'pasar_basah', district: 'KL', address: '' },
+  {
+    id: 'm1',
+    premise_code: 'PB01',
+    name: 'Pasar A',
+    market_type: 'pasar_basah',
+    market_subtype: null,
+    district: 'KL',
+    address: '',
+    lat: 3.15,
+    lng: 101.69,
+    hours_json: {},
+    status: 'active',
+    confirm_count: 0,
+  },
 ];
 const items: Item[] = [
   { id: 'i1', item_code: 'od-ayamstandard', name_bm: 'Ayam Standard', name_en: 'Ayam Standard', category: 'ayam', unit: '1kg' },

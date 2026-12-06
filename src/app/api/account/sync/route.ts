@@ -2,10 +2,12 @@ import { NextResponse } from 'next/server';
 import { getAuthUserFromRequest } from '@/lib/auth-server';
 import { backfillReportsForUser, getUserProfile, upsertUserProfile } from '@/lib/db';
 import {
+  mergeBasketHistory,
   mergeBaskets,
   mergeClientHashes,
   mergeFavourites,
   sanitizeBasket,
+  sanitizeBasketHistory,
   sanitizeFavourites,
   sanitizeLang,
   sanitizeTextScale,
@@ -36,6 +38,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       profile: {
         favourites: sanitizeFavourites(profile.favourite_market_ids),
         basket: sanitizeBasket(profile.basket),
+        basketHistory: sanitizeBasketHistory(profile.basket_history),
         lang: sanitizeLang(profile.lang),
         textScale: sanitizeTextScale(profile.text_scale),
         updatedAt: profile.updated_at,
@@ -54,6 +57,7 @@ interface SyncBody {
   mode?: unknown;
   favourites?: unknown;
   basket?: unknown;
+  basketHistory?: unknown;
   lang?: unknown;
   textScale?: unknown;
   clientHash?: unknown;
@@ -75,6 +79,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const mode = body.mode === 'replace' ? 'replace' : 'merge';
   const localFavourites = sanitizeFavourites(body.favourites);
   const localBasket = sanitizeBasket(body.basket);
+  const localHistory = sanitizeBasketHistory(body.basketHistory);
   const localLang = sanitizeLang(body.lang);
   const localTextScale = sanitizeTextScale(body.textScale);
   const clientHash =
@@ -93,6 +98,11 @@ export async function POST(request: Request): Promise<NextResponse> {
         ? mergeBaskets(existing.basket ?? [], localBasket)
         : localBasket;
 
+    const nextHistory =
+      mode === 'merge' && existing
+        ? mergeBasketHistory(existing.basket_history ?? [], localHistory)
+        : localHistory;
+
     const nextLang =
       mode === 'merge' && existing?.lang ? sanitizeLang(existing.lang) : localLang;
 
@@ -110,6 +120,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       avatar_url: authUser.avatarUrl,
       favourite_market_ids: nextFavourites,
       basket: nextBasket,
+      basket_history: nextHistory,
       lang: nextLang,
       text_scale: nextTextScale,
       linked_client_hashes: linkedHashes,
@@ -122,6 +133,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({
       favourites: sanitizeFavourites(saved.favourite_market_ids),
       basket: sanitizeBasket(saved.basket),
+      basketHistory: sanitizeBasketHistory(saved.basket_history),
       lang: sanitizeLang(saved.lang),
       textScale: sanitizeTextScale(saved.text_scale),
       updatedAt: saved.updated_at,

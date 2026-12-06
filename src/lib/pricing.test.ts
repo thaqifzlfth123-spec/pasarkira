@@ -18,7 +18,7 @@ function report(over: Partial<PriceReport>): PriceReport {
   };
 }
 
-function baseline(over: Partial<BaselinePrice>): BaselinePrice {
+function baseline(over: Partial<BaselinePrice> = {}): BaselinePrice {
   return {
     id: 'b1',
     market_id: 'm1',

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { loadLang, subscribeLang } from '@/lib/basket-store';
 import { useUserPosition } from '@/lib/use-user-position';
@@ -28,9 +29,12 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
     <div className="flex flex-col gap-5">
       <header className="flex items-center justify-between gap-2 lg:hidden">
         <div>
-          <span className="optical-kicker block text-[11px] font-bold uppercase text-muted">
+          <Link
+            href="/settings"
+            className="optical-kicker block text-[11px] font-bold uppercase text-muted hover:text-emerald"
+          >
             {areaLabel ?? t(lang, 'klSelangor')}
-          </span>
+          </Link>
           <h1 className="optical-title text-xl font-extrabold leading-tight text-emerald">
             {t(lang, 'appTitle')}
           </h1>

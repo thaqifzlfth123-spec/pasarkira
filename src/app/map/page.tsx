@@ -5,12 +5,13 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { Search, Plus, Crosshair, ChevronDown, ChevronUp, X, Clock } from 'lucide-react';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 import { loadBasket, loadLang, subscribeLang } from '@/lib/basket-store';
 import { haversineKm, type GeoPoint } from '@/lib/geo';
 import { filterMarkets, type SearchableMarket } from '@/lib/market-search';
 import { formatSchedule, getSchedule, openStatus } from '@/lib/hours';
 import { isInServiceArea } from '@/lib/region';
+import { reverseGeocode } from '@/lib/reverse-geocode';
 import { useUserPosition } from '@/lib/use-user-position';
 import { useMeta } from '@/lib/use-meta';
 import { BottomNav } from '@/components/BottomNav';
@@ -50,20 +51,36 @@ function marketTypeTag(m: MarketPin, lang: Lang): string {
   return t(lang, m.market_type === 'mart' ? 'typeMart' : 'typeWet');
 }
 
+function useIsDesktop(): boolean | null {
+  const [desktop, setDesktop] = useState<boolean | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return desktop;
+}
+
 function MapScreen() {
   const searchParams = useSearchParams();
+  const isDesktop = useIsDesktop();
   const [lang, setLang] = useState<Lang>('ms');
   const [markets, setMarkets] = useState<MarketPin[]>([]);
   const [compare, setCompare] = useState<CompareResponse | null>(null);
   const [error, setError] = useState(false);
   const [me, setMe] = useState<GeoPoint | null>(null);
+  const [meLabel, setMeLabel] = useState<string | null>(null);
+  const [locateNotice, setLocateNotice] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [filter, setFilter] = useState<MapFilter>('all');
   const [openOnly, setOpenOnly] = useState(false);
+  const [showAllAreas, setShowAllAreas] = useState(false);
   const [query, setQuery] = useState('');
   const [sheetOpen, setSheetOpen] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
-  const { pos: userPos } = useUserPosition();
+  const { pos: userPos, label: areaLabel, source: userPosSource, outOfArea } = useUserPosition();
   const { meta, items } = useMeta();
 
   useEffect(() => {
@@ -103,17 +120,30 @@ function MapScreen() {
 
   function nearMe() {
     setLocating(true);
+    setLocateNotice(null);
     if (!('geolocation' in navigator)) {
+      setLocateNotice(t(lang, 'locationDeniedNotice'));
       setLocating(false);
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        if (isInServiceArea(pt)) setMe(pt);
+        if (isInServiceArea(pt)) {
+          setMe(pt);
+          setLocateNotice(null);
+          reverseGeocode(pt).then((name) => {
+            if (name) setMeLabel(name);
+          });
+        } else {
+          setLocateNotice(t(lang, 'outOfAreaNotice'));
+        }
         setLocating(false);
       },
-      () => setLocating(false),
+      () => {
+        setLocateNotice(t(lang, 'locationDeniedNotice'));
+        setLocating(false);
+      },
       { timeout: 10000 },
     );
   }
@@ -128,8 +158,11 @@ function MapScreen() {
   }, [compare]);
 
   const refPoint = me ?? userPos;
+  const activeUserLabel = me ? meLabel ?? areaLabel : areaLabel;
+  const activeUserSource = me ? 'gps' : userPosSource;
+  const radiusEnforced = !showAllAreas && query.trim() === '';
 
-  // Markets within 30 km that match the search and filters.
+  // Markets within 8.8 km by default (or all KL & Selangor when searching or "All KL & Selangor" toggled).
   // With a basket: cheapest first, then nearest. Without a basket: nearest first.
   const results = useMemo(() => {
     const searched = filterMarkets(markets, query);
@@ -160,7 +193,7 @@ function MapScreen() {
           Math.round(haversineKm(refPoint, { lat: m.lat as number, lng: m.lng as number }) * 10) / 10,
         basket_total_rm: basketTotalById[m.id],
       }))
-      .filter((m) => m.distance_km <= MAX_DISTANCE_KM)
+      .filter((m) => !radiusEnforced || m.distance_km <= MAX_DISTANCE_KM)
       .sort((a, b) => {
         const aPrice = a.basket_total_rm;
         const bPrice = b.basket_total_rm;
@@ -169,7 +202,7 @@ function MapScreen() {
         if (aPrice == null && bPrice != null) return 1;
         return a.distance_km - b.distance_km;
       });
-  }, [markets, filter, openOnly, query, refPoint, basketTotalById]);
+  }, [markets, filter, openOnly, query, refPoint, basketTotalById, radiusEnforced]);
 
   // "Cheapest" badge goes only to the cheapest market that is actually shown (within 30 km).
   const lowestMarketId = useMemo(() => {
@@ -222,8 +255,24 @@ function MapScreen() {
       >
         {t(lang, 'openNowFilter')}
       </button>
+      <button
+        type="button"
+        aria-pressed={showAllAreas}
+        onClick={() => setShowAllAreas((v) => !v)}
+        className={`h-10 whitespace-nowrap rounded-control px-3.5 text-sm font-bold shadow-sm transition active:scale-95 ${
+          showAllAreas
+            ? 'bg-emerald text-white'
+            : 'border border-line bg-card text-ink'
+        }`}
+      >
+        {showAllAreas
+          ? t(lang, 'mapAllAreas')
+          : tf(lang, 'mapWithinRadius', { km: MAX_DISTANCE_KM })}
+      </button>
     </div>
   );
+
+  const activeNotice = locateNotice ?? (outOfArea ? t(lang, 'outOfAreaNotice') : null);
 
   const searchBox = (
     <div className="flex min-h-[44px] items-center gap-2 rounded-control border border-line bg-card px-3 shadow-sm">
@@ -246,6 +295,24 @@ function MapScreen() {
         <div className="absolute top-3 inset-x-3 z-20 flex flex-col gap-2">
           {searchBox}
           {chips}
+          {activeNotice && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-2 rounded-control border border-line bg-card/95 px-3 py-2 text-xs font-semibold text-ink shadow-sm"
+            >
+              <span>{activeNotice}</span>
+              {locateNotice && (
+                <button
+                  type="button"
+                  onClick={() => setLocateNotice(null)}
+                  aria-label={t(lang, 'closeLabel')}
+                  className="shrink-0 text-muted hover:text-ink"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div
@@ -268,9 +335,13 @@ function MapScreen() {
             <div className="flex h-full items-center justify-center px-6">
               <LoadingCard lang={lang} label={t(lang, 'mapLoading')} className="w-full max-w-[260px]" />
             </div>
-          ) : (
+          ) : isDesktop === false ? (
             <MarketsMap
               center={center}
+              userPosition={refPoint}
+              userLabel={activeUserLabel}
+              userPositionSource={activeUserSource}
+              radiusKm={radiusEnforced ? MAX_DISTANCE_KM : null}
               markets={results}
               lang={lang}
               onSelectMarket={(id) => {
@@ -278,7 +349,7 @@ function MapScreen() {
                 setSheetOpen(true);
               }}
             />
-          )}
+          ) : null}
         </div>
 
         {/* Bottom sheet docked cleanly above BottomNav; locate button floats above sheet */}
@@ -480,6 +551,24 @@ function MapScreen() {
           </div>
           {searchBox}
           {chips}
+          {activeNotice && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-2 rounded-control border border-line bg-card px-3 py-2 text-xs font-semibold text-ink shadow-sm"
+            >
+              <span>{activeNotice}</span>
+              {locateNotice && (
+                <button
+                  type="button"
+                  onClick={() => setLocateNotice(null)}
+                  aria-label={t(lang, 'closeLabel')}
+                  className="shrink-0 text-muted hover:text-ink"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
 
           {error && (
             <div role="alert" className="rounded-card border border-line bg-card p-4">
@@ -578,14 +667,35 @@ function MapScreen() {
         </section>
 
         <section className="col-span-7">
-          <div className="sticky top-20 h-[calc(100vh-7rem)] min-h-[560px] overflow-hidden rounded-card border border-line shadow-sm" role="application" aria-label={t(lang, 'mapTitle')}>
+          <div className="relative sticky top-20 h-[calc(100vh-7rem)] min-h-[560px] overflow-hidden rounded-card border border-line shadow-sm" role="application" aria-label={t(lang, 'mapTitle')}>
             {markets.length > 0 && !error ? (
-              <MarketsMap center={center} markets={results} lang={lang} onSelectMarket={setSelected} />
+              isDesktop === true ? (
+                <MarketsMap
+                  center={center}
+                  userPosition={refPoint}
+                  userLabel={activeUserLabel}
+                  userPositionSource={activeUserSource}
+                  radiusKm={radiusEnforced ? MAX_DISTANCE_KM : null}
+                  markets={results}
+                  lang={lang}
+                  onSelectMarket={setSelected}
+                />
+              ) : null
             ) : (
               <div className="flex h-full items-center justify-center bg-paper p-6">
                 <LoadingCard lang={lang} label={t(lang, 'mapLoading')} className="w-full max-w-[260px]" />
               </div>
             )}
+            <button
+              type="button"
+              onClick={nearMe}
+              disabled={locating}
+              aria-label={t(lang, 'nearMe')}
+              title={t(lang, 'nearMe')}
+              className="absolute bottom-4 right-4 z-[450] flex h-11 w-11 items-center justify-center rounded-control border border-line bg-card text-emerald shadow-md transition hover:border-emerald/50 active:scale-95 disabled:opacity-40"
+            >
+              <Crosshair size={20} aria-hidden="true" />
+            </button>
           </div>
         </section>
       </div>
