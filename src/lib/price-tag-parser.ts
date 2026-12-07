@@ -19,37 +19,99 @@ const UNIT_PATTERNS: Array<{ re: RegExp; unit: string }> = [
 ];
 
 /**
+ * Parses a Ringgit + optional Sen pair into a valid Malaysian market price (RM 0.30 - RM 300.00).
+ */
+function toValidRm(wholeRaw: string, centsRaw?: string): number | null {
+  const whole = Number(wholeRaw);
+  if (!Number.isFinite(whole)) return null;
+  let val = whole;
+  if (centsRaw !== undefined && centsRaw !== '') {
+    const cents = centsRaw.length === 1 ? Number(centsRaw) * 10 : Number(centsRaw);
+    if (!Number.isFinite(cents)) return null;
+    val = whole + cents / 100;
+  }
+  if (val < 0.3 || val > 300) return null;
+  return Math.round(val * 100) / 100;
+}
+
+// Decimal separators commonly produced by OCR on bold supermarket/wet-market price tags
+// (dots, commas, middots, bullets, degree signs, colons, hyphens, apostrophes, underscores).
+const DEC_SEP = '[.,·•°:_\'\\-]';
+
+/**
  * Extracts a likely Malaysian wet-market price in RM from raw OCR text.
- * Prefers explicit "RM X.XX" patterns, then standalone decimal numbers.
+ * Always prioritizes decimal prices (e.g. "RM 3.69", "RM 3. 69", "RM 3 69 /KG",
+ * or standalone "3.69") over whole-number "RM 3" matches so OCR dot/spacing
+ * glitches never truncate cents to ".00".
  */
 function extractPriceRm(raw: string): number | null {
-  const cleaned = raw.replace(/,/g, '.');
+  // Strip parenthesized SKU/PLU codes like "(3586)" and "SKU 7478" so they never interfere.
+  const cleaned = raw
+    .replace(/\b(?:SKU|PLU|CODE|BARCODE)\s*[:#-]?\s*\d+/gi, ' ')
+    .replace(/\(\s*\d{3,}\s*\)/g, ' ');
 
-  // 1. Explicit RM prefix (handles OCR quirks like "RM 12.50", "R M 9.80", "RM14")
-  const rmMatch = cleaned.match(/R\s*M\s*[:.]?\s*(\d{1,3}(?:\.\d{1,2})?)/i);
-  if (rmMatch) {
-    const val = Number(rmMatch[1]);
-    if (Number.isFinite(val) && val >= 0.3 && val <= 300) {
-      return Math.round(val * 100) / 100;
-    }
+  // 1a. Explicit RM prefix WITH decimal separator (allows OCR spaces around dot/comma/middot, e.g. "RM 3. 69", "RM 3 · 69")
+  const rmDec = cleaned.match(
+    new RegExp(`R\\s*M\\s*[:.]?\\s*(\\d{1,3})\\s*${DEC_SEP}\\s*(\\d{1,2})(?!\\d)`, 'i'),
+  );
+  if (rmDec) {
+    const val = toValidRm(rmDec[1], rmDec[2]);
+    if (val != null) return val;
   }
 
-  // 2. Price followed by "/kg", "/ikat", "/pek", etc.
-  const slashMatch = cleaned.match(/(\d{1,3}(?:\.\d{1,2})?)\s*\/\s*(?:kg|g|ikat|pek|biji|ekor|papan)/i);
-  if (slashMatch) {
-    const val = Number(slashMatch[1]);
-    if (Number.isFinite(val) && val >= 0.3 && val <= 300) {
-      return Math.round(val * 100) / 100;
-    }
+  // 1b. Explicit RM prefix with superscript/spaced 2-digit cents where OCR dropped the dot
+  //     e.g. "RM 3 69 /KG" or "RM 12 50" (exact 2 digits, not followed by a unit like "500g" or more digits)
+  const rmSpacedCents = cleaned.match(
+    /R\s*M\s*[:.]?\s*(\d{1,3})[ \t]+(\d{2})(?=$|[\s/]|(?:kg|ikat|pek|biji|ekor|papan)\b)/i,
+  );
+  if (rmSpacedCents) {
+    const val = toValidRm(rmSpacedCents[1], rmSpacedCents[2]);
+    if (val != null) return val;
   }
 
-  // 3. Standalone decimal price (e.g. "12.50" or "9.80")
-  const decMatches = Array.from(cleaned.matchAll(/\b(\d{1,3}\.\d{2})\b/g));
-  for (const m of decMatches) {
-    const val = Number(m[1]);
-    if (Number.isFinite(val) && val >= 0.3 && val <= 300) {
-      return Math.round(val * 100) / 100;
-    }
+  // 2a. Decimal price right before "/kg", "/ikat", "/pek", etc. (works even when "RM" was misread as "fw")
+  const slashDec = cleaned.match(
+    new RegExp(
+      `(?<!\\d)(\\d{1,3})\\s*${DEC_SEP}\\s*(\\d{1,2})\\s*\\/\\s*(?:kg|g|ikat|pek|biji|ekor|papan)`,
+      'i',
+    ),
+  );
+  if (slashDec) {
+    const val = toValidRm(slashDec[1], slashDec[2]);
+    if (val != null) return val;
+  }
+
+  // 2b. Spaced 2-digit cents right before "/kg" etc., e.g. "3 69 /KG"
+  const slashSpaced = cleaned.match(
+    /(?<!\d)(\d{1,3})[ \t]+(\d{2})\s*\/\s*(?:kg|g|ikat|pek|biji|ekor|papan)/i,
+  );
+  if (slashSpaced) {
+    const val = toValidRm(slashSpaced[1], slashSpaced[2]);
+    if (val != null) return val;
+  }
+
+  // 3. Standalone decimal price with 2 decimal digits (e.g. "3.69", "3. 69", "12,50")
+  //    Checked BEFORE whole-integer "RM 3" so a misread "RM" prefix or split line still finds "3.69".
+  const decRegex = new RegExp(`(?<!\\d)(\\d{1,3})\\s*[.,·•]\\s*(\\d{2})(?!\\d)`, 'g');
+  for (const m of cleaned.matchAll(decRegex)) {
+    const val = toValidRm(m[1], m[2]);
+    if (val != null) return val;
+  }
+
+  // 4. Whole-ringgit explicit RM prefix (e.g. "RM 14" or "RM10 /KG")
+  const rmInt = cleaned.match(/R\s*M\s*[:.]?\s*(\d{1,3})(?!\d)/i);
+  if (rmInt) {
+    const val = toValidRm(rmInt[1]);
+    if (val != null) return val;
+  }
+
+  // 5. Whole-ringgit price right before "/kg", "/ikat", etc. (e.g. "12 /KG")
+  const slashInt = cleaned.match(
+    /(?<!\d)(\d{1,3})\s*\/\s*(?:kg|ikat|pek|biji|ekor|papan)/i,
+  );
+  if (slashInt) {
+    const val = toValidRm(slashInt[1]);
+    if (val != null) return val;
   }
 
   return null;

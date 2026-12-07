@@ -19,7 +19,10 @@ import { SourceBadge } from '@/components/StatusBadge';
 import { VerdictBanner, type ReportOutcome } from '@/components/VerdictBanner';
 import { LoadingCard, Spinner } from '@/components/LoadingState';
 
-async function compressToDataUrl(file: File, maxEdge = 1280): Promise<string> {
+async function compressToDataUrl(
+  file: File,
+  maxEdge = 1280,
+): Promise<{ colorUrl: string; ocrUrl: string }> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
   const w = Math.round(bitmap.width * scale);
@@ -27,9 +30,34 @@ async function compressToDataUrl(file: File, maxEdge = 1280): Promise<string> {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, w, h);
+  const ctx = canvas.getContext('2d');
+  ctx?.drawImage(bitmap, 0, 0, w, h);
+  const colorUrl = canvas.toDataURL('image/jpeg', 0.88);
+
+  // Create a grayscale high-contrast copy for on-device OCR so decimal dots
+  // and dark shelf-label digits stand out cleanly against stainless steel/glare.
+  let ocrUrl = colorUrl;
+  if (ctx) {
+    try {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const contrast = 1.35;
+      for (let i = 0; i < d.length; i += 4) {
+        const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const boosted = Math.max(0, Math.min(255, (gray - 128) * contrast + 128));
+        d[i] = boosted;
+        d[i + 1] = boosted;
+        d[i + 2] = boosted;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      ocrUrl = canvas.toDataURL('image/png');
+    } catch {
+      ocrUrl = colorUrl;
+    }
+  }
+
   bitmap.close();
-  return canvas.toDataURL('image/jpeg', 0.85);
+  return { colorUrl, ocrUrl };
 }
 
 interface ParsedTag {
@@ -157,14 +185,14 @@ function SnapScreen() {
       setParsed(null);
       setParsedVia(null);
       try {
-        const dataUrl = await compressToDataUrl(file);
-        setPhoto(dataUrl);
+        const { colorUrl, ocrUrl } = await compressToDataUrl(file);
+        setPhoto(colorUrl);
         let serverParsed: ParsedTag | null = null;
         try {
           const res = await fetch('/api/scan-price', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ photo_base64: dataUrl.split(',')[1] }),
+            body: JSON.stringify({ photo_base64: colorUrl.split(',')[1] }),
           });
           if (res.ok) {
             const body = (await res.json()) as { parsed: ParsedTag | null; fallback: boolean };
@@ -183,7 +211,7 @@ function SnapScreen() {
         // so Snap works immediately even when no server AI vision key is configured.
         setScanStage('ocr');
         const tesseract = await import('tesseract.js');
-        const ocr = await tesseract.recognize(dataUrl, 'eng');
+        const ocr = await tesseract.recognize(ocrUrl, 'eng');
         const localTag = parsePriceTagText(ocr.data?.text ?? '');
         if (localTag) {
           applyParsedTag(localTag, 'ocr');
@@ -416,7 +444,7 @@ function SnapScreen() {
             id="snap-price-input"
             type="number"
             inputMode="decimal"
-            step="0.10"
+            step="0.01"
             min="0.10"
             value={priceText}
             onChange={(e) => onPriceInputChange(e.target.value)}
